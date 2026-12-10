@@ -210,6 +210,7 @@
   <script>
   (() => {
     const STORAGE_KEY_EXAMS = "health_dashboard_user_exams_v1";
+    const STORAGE_KEY_DELETED = "health_dashboard_deleted_metrics_v1";
     const STORAGE_KEY_CHECKLIST = "health_dashboard_visit_checklist_v1";
     const STORAGE_KEY_LANG = "health_dashboard_lang_v1";
 
@@ -257,11 +258,15 @@
       statusFilter: "all",
       searchQuery: "",
       expandedMetrics: new Set(["vitamin_d_25_oh_total", "hdl_cholesterol"]),
+      editingMetric: null,
       selectedTrendMetric: "vitamin_d_25_oh_total",
       demoMode: false,
       userExams: loadLocal(STORAGE_KEY_EXAMS, []),
+      deletedMetrics: loadLocal(STORAGE_KEY_DELETED, {}),
       checklist: loadLocal(STORAGE_KEY_CHECKLIST, {}),
       importPreview: null,
+      importBusy: false,
+      importError: null,
       toast: null
     };
 
@@ -314,18 +319,126 @@
         .replace(/"/g, "&quot;");
     }
 
+    function mergeExamRecords(existing, incoming) {
+      const mergedMetrics = { ...(existing.metrics || {}) };
+      for (const [mid, mObj] of Object.entries(incoming.metrics || {})) {
+        const hadBase = !!(existing.metrics && existing.metrics[mid]);
+        mergedMetrics[mid] = {
+          ...(hadBase ? existing.metrics[mid] : {}),
+          ...mObj,
+          id: mid,
+          _origin: hadBase ? "edited" : "added"
+        };
+      }
+      const files = Array.from(new Set([...(existing.source_files || []), ...(incoming.source_files || [])].filter(Boolean)));
+      return {
+        ...existing,
+        lab: existing.lab || incoming.lab || "QUEST",
+        pcp: incoming.pcp || existing.pcp || null,
+        source_files: files,
+        metrics: mergedMetrics,
+        source_type: existing.source_type === "embedded" ? "merged" : (incoming.source_type || "user"),
+        user_metric_count: Object.keys(incoming.metrics || {}).length
+      };
+    }
+
     function getAllExams() {
       const byDate = new Map();
       for (const ex of (baseRecords.exams || [])) {
-        byDate.set(ex.exam_date, { ...ex, source_type: "embedded" });
+        const clonedMetrics = {};
+        for (const [mid, m] of Object.entries(ex.metrics || {})) {
+          clonedMetrics[mid] = { ...m, _origin: "embedded" };
+        }
+        byDate.set(ex.exam_date, {
+          ...ex,
+          source_files: [...(ex.source_files || [])],
+          metrics: clonedMetrics,
+          source_type: "embedded"
+        });
       }
-      for (const ex of state.userExams) {
-        byDate.set(ex.exam_date, { ...ex, source_type: "user" });
+      for (const userEx of state.userExams) {
+        if (!userEx || !userEx.exam_date) continue;
+        if (byDate.has(userEx.exam_date)) {
+          byDate.set(userEx.exam_date, mergeExamRecords(byDate.get(userEx.exam_date), userEx));
+        } else {
+          const clonedMetrics = {};
+          for (const [mid, m] of Object.entries(userEx.metrics || {})) {
+            clonedMetrics[mid] = { ...m, _origin: "added" };
+          }
+          byDate.set(userEx.exam_date, {
+            ...userEx,
+            source_files: [...(userEx.source_files || [])],
+            metrics: clonedMetrics,
+            source_type: "user",
+            user_metric_count: Object.keys(clonedMetrics).length
+          });
+        }
+      }
+      // Apply per-exam metric deletions (tombstones) cleanly without destroying other metrics
+      for (const [dt, ex] of byDate.entries()) {
+        const removed = state.deletedMetrics[dt] || [];
+        for (const mid of removed) delete ex.metrics[mid];
       }
       if (state.demoMode && !byDate.has(DEMO_2027_EXAM.exam_date)) {
         byDate.set(DEMO_2027_EXAM.exam_date, { ...DEMO_2027_EXAM, source_type: "demo" });
       }
       return Array.from(byDate.values()).sort((a, b) => a.exam_date.localeCompare(b.exam_date));
+    }
+
+    function saveSingleMetricEdit(examDate, metricId, patch) {
+      let idx = state.userExams.findIndex(e => e.exam_date === examDate);
+      if (idx < 0) {
+        state.userExams.push({
+          exam_date: examDate,
+          exam_label: `Annual Physical (${examDate})`,
+          exam_label_zh: `年度体检 (${examDate})`,
+          lab: "QUEST",
+          care_team_reviewed: true,
+          source_files: ["Manual Edit"],
+          metrics: {}
+        });
+        idx = state.userExams.length - 1;
+      }
+      state.userExams[idx].metrics[metricId] = patch;
+      // Clear tombstone if metric was previously deleted
+      if (state.deletedMetrics[examDate]) {
+        state.deletedMetrics[examDate] = state.deletedMetrics[examDate].filter(id => id !== metricId);
+        saveLocal(STORAGE_KEY_DELETED, state.deletedMetrics);
+      }
+      saveLocal(STORAGE_KEY_EXAMS, state.userExams);
+    }
+
+    function deleteSingleMetric(examDate, metricId) {
+      const idx = state.userExams.findIndex(e => e.exam_date === examDate);
+      if (idx >= 0 && state.userExams[idx].metrics) {
+        delete state.userExams[idx].metrics[metricId];
+        if (!Object.keys(state.userExams[idx].metrics).length) {
+          state.userExams.splice(idx, 1);
+        }
+        saveLocal(STORAGE_KEY_EXAMS, state.userExams);
+      }
+      const hasBase = (baseRecords.exams || []).some(e => e.exam_date === examDate && e.metrics && e.metrics[metricId]);
+      if (hasBase) {
+        const list = new Set(state.deletedMetrics[examDate] || []);
+        list.add(metricId);
+        state.deletedMetrics[examDate] = Array.from(list);
+        saveLocal(STORAGE_KEY_DELETED, state.deletedMetrics);
+      }
+    }
+
+    function revertSingleMetric(examDate, metricId) {
+      const idx = state.userExams.findIndex(e => e.exam_date === examDate);
+      if (idx >= 0 && state.userExams[idx].metrics) {
+        delete state.userExams[idx].metrics[metricId];
+        if (!Object.keys(state.userExams[idx].metrics).length) {
+          state.userExams.splice(idx, 1);
+        }
+        saveLocal(STORAGE_KEY_EXAMS, state.userExams);
+      }
+      if (state.deletedMetrics[examDate]) {
+        state.deletedMetrics[examDate] = state.deletedMetrics[examDate].filter(id => id !== metricId);
+        saveLocal(STORAGE_KEY_DELETED, state.deletedMetrics);
+      }
     }
 
     function computeStatus(value, refLow, refHigh, direction = "range", explicitFlag = null) {
@@ -1062,7 +1175,42 @@
                       </div>
                     </div>
 
-                    <div class="flex justify-end">
+                    ${state.editingMetric === m.id && !currentExam.is_demo ? `
+                      <form data-inline-edit-form="${esc(m.id)}" class="surface-subtle border border-[var(--primary)] rounded-lg p-3.5 space-y-3 text-xs">
+                        <div class="font-semibold text-[var(--foreground)]">${esc(t("Edit Metric for", "编辑该项指标：", " "))} <span class="font-mono">${esc(currentExam.exam_date)}</span></div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          <label class="space-y-1">
+                            <span class="text-[var(--muted-foreground)]">${esc(t("Value *", "数值 *"))}</span>
+                            <input type="number" step="any" name="value" value="${esc(m.value)}" required class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 font-mono focus-ring" />
+                          </label>
+                          <label class="space-y-1">
+                            <span class="text-[var(--muted-foreground)]">${esc(t("Unit", "单位"))}</span>
+                            <input type="text" name="unit" value="${esc(m.unit || kb.unit || "")}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 font-mono focus-ring" />
+                          </label>
+                          <label class="space-y-1">
+                            <span class="text-[var(--muted-foreground)]">${esc(t("Ref Low", "参考下限"))}</span>
+                            <input type="number" step="any" name="ref_low" value="${m.ref_low != null ? esc(m.ref_low) : ""}" placeholder="—" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 font-mono focus-ring" />
+                          </label>
+                          <label class="space-y-1">
+                            <span class="text-[var(--muted-foreground)]">${esc(t("Ref High", "参考上限"))}</span>
+                            <input type="number" step="any" name="ref_high" value="${m.ref_high != null ? esc(m.ref_high) : ""}" placeholder="—" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 font-mono focus-ring" />
+                          </label>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <button type="submit" class="px-3 py-1.5 rounded-lg font-medium lang-active cursor-pointer">${esc(t("Save Change", "保存修改"))}</button>
+                          <button type="button" data-cancel-edit="1" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">${esc(t("Cancel", "取消"))}</button>
+                        </div>
+                      </form>
+                    ` : ""}
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div class="flex flex-wrap items-center gap-2 text-xs">
+                        ${!currentExam.is_demo ? `
+                          <button data-start-edit="${esc(m.id)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Edit Value", "修改数值"))}</button>
+                          ${m._origin === "edited" ? `<button data-revert-metric="${esc(m.id)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">${esc(t("Revert to Baseline", "还原初始值"))}</button>` : ""}
+                          <button data-delete-metric="${esc(m.id)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--error)] hover:border-[var(--error)] cursor-pointer">${esc(t("Delete Metric", "删除该项"))}</button>
+                        ` : ""}
+                      </div>
                       <button data-view-trend="${esc(m.id)}" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">${esc(t("Open Trend Chart for this Metric →", "查看该指标跨年趋势图 →"))}</button>
                     </div>
                   </div>
@@ -1318,96 +1466,214 @@
     }
 
     // ==================== TAB 5: IMPORT / EXTEND ====================
-    function renderExtend(exams) {
-      const formMetrics = [
-        "vitamin_d_25_oh_total",
-        "total_cholesterol", "hdl_cholesterol", "triglycerides", "ldl_cholesterol", "chol_hdl_ratio", "non_hdl_cholesterol",
-        "wbc", "rbc", "hemoglobin", "hematocrit", "mcv", "mch", "mchc", "rdw", "platelets", "mpv",
-        "glucose_fasting", "hba1c", "tsh"
-      ];
+    function renderImportPreview(exams, currentExam) {
+      const prev = state.importPreview;
+      if (!prev) return "";
+      const targetExam = exams.find(e => e.exam_date === prev.examDate);
+      const existingMetrics = targetExam ? (targetExam.metrics || {}) : {};
+      const existingCount = Object.keys(existingMetrics).length;
+
+      let newCnt = 0, updCnt = 0, sameCnt = 0;
+      for (const row of prev.rows) {
+        if (!row.selected) continue;
+        const cur = existingMetrics[row.id];
+        if (!cur) newCnt++;
+        else if (Math.abs(cur.value - row.value) > 0.0001) updCnt++;
+        else sameCnt++;
+      }
 
       return `
+        <section class="bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("Preview Before Merge (Non-Destructive)", "合并前预览确认（保留已有全部指标）"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                ${esc(t(
+                  `Source: ${prev.sourceLabel} · Merging into ${prev.examDate}: +${newCnt} new, ${updCnt} updated, ${existingCount} existing metrics preserved.`,
+                  `来源：${prev.sourceLabel} · 合并至 ${prev.examDate}：新增 ${newCnt} 项、更新 ${updCnt} 项，原有 ${existingCount} 项指标将全部保留。`
+                ))}
+              </p>
+            </div>
+            <button id="cancel-preview-btn" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer self-start">${esc(t("Cancel", "取消"))}</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <label class="flex items-center gap-2">
+              <span class="font-medium text-[var(--foreground)]">${esc(t("Target Exam Date:", "目标体检日期:"))}</span>
+              <input id="preview-exam-date" type="date" value="${esc(prev.examDate)}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1 font-mono focus-ring" />
+            </label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[var(--muted-foreground)]">${esc(t("Quick pick:", "快速选择:"))}</span>
+              ${exams.filter(e => !e.is_demo).map(e => `
+                <button type="button" data-preview-date="${esc(e.exam_date)}" class="px-2 py-0.5 rounded-full border text-xs font-mono cursor-pointer ${e.exam_date === prev.examDate ? "lang-active border-transparent" : "border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}">${esc(e.exam_date)}</button>
+              `).join("")}
+            </div>
+            ${prev.dateInferred ? `<span class="px-2 py-0.5 rounded-full pill-warning">${esc(t("No date found in text — defaulted to current exam", "文本未含日期，已默认匹配当前体检日期"))}</span>` : ""}
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <th class="py-2 pr-2 font-medium">${esc(t("Merge", "合并"))}</th>
+                  <th class="py-2 px-2 font-medium">${esc(t("Metric", "指标"))}</th>
+                  <th class="py-2 px-2 font-medium">${esc(t("Action", "操作"))}</th>
+                  <th class="py-2 px-2 font-medium">${esc(t("Value", "数值"))}</th>
+                  <th class="py-2 px-2 font-medium">${esc(t("Unit", "单位"))}</th>
+                  <th class="py-2 pl-2 font-medium">${esc(t("Ref Range", "参考范围"))}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                ${prev.rows.map((row, idx) => {
+                  const kb = getMetricMeta(row.id, row);
+                  const cur = existingMetrics[row.id];
+                  let actionPill = `<span class="px-2 py-0.5 rounded-full pill-success">${esc(t("NEW", "新增"))}</span>`;
+                  if (cur) {
+                    actionPill = Math.abs(cur.value - row.value) > 0.0001
+                      ? `<span class="px-2 py-0.5 rounded-full pill-warning font-mono">${esc(t("UPDATE", "更新"))} ${cur.value} → ${row.value}</span>`
+                      : `<span class="px-2 py-0.5 rounded-full pill-muted">${esc(t("SAME", "已一致"))}</span>`;
+                  }
+                  return `
+                    <tr>
+                      <td class="py-2 pr-2"><input type="checkbox" data-preview-check="${idx}" ${row.selected ? "checked" : ""} class="accent-[var(--primary)] cursor-pointer" /></td>
+                      <td class="py-2 px-2 font-medium text-[var(--foreground)]">${esc(t(kb.name_en, kb.name_zh))}</td>
+                      <td class="py-2 px-2 whitespace-nowrap">${actionPill}</td>
+                      <td class="py-2 px-2"><input type="number" step="any" data-preview-val="${idx}" value="${esc(row.value)}" class="w-24 bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" /></td>
+                      <td class="py-2 px-2"><input type="text" data-preview-unit="${idx}" value="${esc(row.unit || kb.unit || "")}" class="w-24 bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" /></td>
+                      <td class="py-2 pl-2 font-mono text-[var(--muted-foreground)] whitespace-nowrap">${esc(formatRefRange(row, kb))}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="confirm-preview-merge-btn" class="px-4 py-2 rounded-lg text-xs font-medium lang-active cursor-pointer">
+              ${esc(t(`Confirm & Merge (${newCnt + updCnt + sameCnt} Selected) into ${prev.examDate}`, `确认合并所选 ${newCnt + updCnt + sameCnt} 项至 ${prev.examDate}`))}
+            </button>
+            <span class="text-xs text-[var(--muted-foreground)]">${esc(t("Untouched metrics in this exam remain intact.", "该次体检中其他原有指标不会被覆盖。"))}</span>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderExtend(exams, currentExam) {
+      const formMetrics = [
+        "vitamin_d_25_oh_total", "hba1c", "eag", "glucose_fasting",
+        "total_cholesterol", "hdl_cholesterol", "triglycerides", "ldl_cholesterol", "chol_hdl_ratio", "non_hdl_cholesterol", "apob",
+        "wbc", "rbc", "hemoglobin", "hematocrit", "mcv", "mch", "mchc", "rdw", "platelets", "mpv",
+        "bun", "creatinine", "egfr", "alt", "ast", "sodium", "potassium", "calcium", "tsh", "vitamin_b12", "ferritin"
+      ];
+      const defaultFormDate = currentExam && !currentExam.is_demo ? currentExam.exam_date : "2027-12-08";
+
+      return `
+        ${state.importError ? `<div class="bg-[var(--card)] border border-[var(--error)] rounded-xl px-4 py-3 text-xs text-[var(--error)] flex items-center justify-between"><span>${esc(state.importError)}</span><button id="dismiss-import-err" class="font-medium cursor-pointer ml-3">${esc(t("Dismiss", "关闭"))}</button></div>` : ""}
+        ${renderImportPreview(exams, currentExam)}
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Method 1: Upload JSON / CSV or Paste MyChart Text -->
+          <!-- Method 1: Upload PDF / JSON / CSV or Paste MyChart Text -->
           <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3.5">
             <div class="space-y-1">
-              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("1. Import File or Paste MyChart Text", "1. 导入文件或粘贴 MyChart 报告文本"))}</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Upload a JSON backup, CSV spreadsheet, or paste copied text from a new MyChart lab PDF to automatically parse and merge next year's exam.", "上传 JSON 备份、CSV 表格，或直接粘贴明年 MyChart 体检报告文本，自动解析并合并进趋势库。"))}</p>
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("1. Import PDF / File or Paste MyChart Text", "1. 上传 PDF / 文件或粘贴 MyChart 报告文本"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Drop one or multiple MyChart PDF reports (.pdf), JSON backups, CSV files, or paste lab text. Every import previews changes and merges cleanly without overriding existing metrics.", "支持拖入或选择单个/多个 MyChart PDF 报告 (.pdf)、JSON、CSV，或直接粘贴报告文本（如 HbA1c、CMP）。合并前支持预览确认，绝不覆盖原有指标。"))}</p>
             </div>
 
-            <div class="surface-subtle border border-dashed border-[var(--border)] rounded-xl p-4 space-y-2.5">
-              <label class="block text-xs font-medium text-[var(--foreground)]">${esc(t("Upload .json, .csv, or .txt file", "选择 .json / .csv / .txt 文件"))}</label>
-              <input id="file-import-input" type="file" accept=".json,.csv,.txt" class="block w-full text-xs text-[var(--muted-foreground)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--card)] file:text-[var(--foreground)] file:text-xs file:font-medium cursor-pointer" />
+            <div id="pdf-dropzone" class="surface-subtle border-2 border-dashed border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-4 space-y-2.5 transition-colors">
+              <label class="block text-xs font-medium text-[var(--foreground)]">
+                ${esc(t("Drag & drop or choose .pdf, .json, .csv, or .txt files (multi-file supported)", "拖拽或选择 .pdf / .json / .csv / .txt 文件（支持同时导入多个 PDF）"))}
+              </label>
+              <input id="file-import-input" type="file" accept=".pdf,.json,.csv,.txt" multiple class="block w-full text-xs text-[var(--muted-foreground)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--card)] file:text-[var(--foreground)] file:text-xs file:font-medium cursor-pointer" />
+              ${state.importBusy ? `<div class="text-xs text-[var(--primary)] font-medium">${esc(t("Reading PDF text locally in your browser...", "正在浏览器本地解析 PDF 文本..."))}</div>` : ""}
             </div>
 
             <div class="space-y-2">
-              <label for="paste-mychart" class="block text-xs font-medium text-[var(--foreground)]">${esc(t("Or paste MyChart PDF text directly:", "或直接粘贴 MyChart 报告文本："))}</label>
-              <textarea id="paste-mychart" rows="5" placeholder="${esc(t("Collected on Dec 08, 2027\nVitamin D, 25-OH, Total\nNormal range: 30 - 100 ng/mL\n45", "Collected on Dec 08, 2027\nVitamin D, 25-OH, Total\nNormal range: 30 - 100 ng/mL\n45"))}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg p-2.5 text-xs font-mono focus-ring"></textarea>
-              <button id="parse-paste-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-medium lang-active cursor-pointer">${esc(t("Parse & Merge Pasted Report", "解析并合并粘贴报告"))}</button>
+              <label for="paste-mychart" class="block text-xs font-medium text-[var(--foreground)]">${esc(t("Or paste MyChart / Quest report text (e.g., Hemoglobin A1c, CMP, Lipids):", "或直接粘贴 MyChart / Quest 报告文本（如 Hemoglobin A1c、CMP、血脂）："))}</label>
+              <textarea id="paste-mychart" rows="5" placeholder="${esc(t("Collected on Dec 08, 2026\nHemoglobin A1c\nNormal range: <5.7 %\nValue\n5.3", "Collected on Dec 08, 2026\nHemoglobin A1c\nNormal range: <5.7 %\nValue\n5.3"))}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg p-2.5 text-xs font-mono focus-ring"></textarea>
+              <button id="parse-paste-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-medium lang-active cursor-pointer">${esc(t("Parse & Preview Merge", "解析并预览合并"))}</button>
             </div>
           </section>
 
-          <!-- Method 2: Backup, Export & Automated Python Sync -->
+          <!-- Method 2: Backup, Export, Stored Exams & Custom Metric -->
           <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
             <div class="space-y-1">
-              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("2. Export Data & Automated PDF Pipeline", "2. 导出数据与自动化 PDF 流水线"))}</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Keep your health history portable and version-controlled across years.", "随时导出标准 JSON/CSV 档案，或使用项目内置 Python 流水线自动解析新 PDF 并重新发布。"))}</p>
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("2. Continuous Sync, Backup & Exam Manager", "2. 持续同步、备份导出与体检记录管理"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("All browser additions and edits merge continuously on top of baseline reports and persist in localStorage. Export merged JSON anytime to sync back to GitHub Pages.", "浏览器内新增与修改的指标会自动与基线报告持续合并并保存在本地。随时导出合并后的 health_records.json 即可同步回仓库发布。"))}</p>
             </div>
 
             <div class="flex flex-wrap gap-2">
-              <button id="export-json-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Export JSON Backup", "导出 JSON 备份"))}</button>
+              <button id="export-json-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Export Merged JSON", "导出合并后 JSON"))}</button>
               <button id="export-csv-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Export CSV Table", "导出 CSV 表格"))}</button>
-            </div>
-
-            <div class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-2 text-xs">
-              <div class="font-semibold text-[var(--foreground)]">${esc(t("Automated Next-Year Workflow (Python + GitHub Pages)", "明年自动化更新流程（Python + GitHub Pages）"))}</div>
-              <ol class="list-decimal list-inside space-y-1 text-[var(--muted-foreground)]">
-                <li>${esc(t("Place new MyChart PDFs in data/pdfs/ (git-ignored) or sync from Google Drive.", "将明年新 MyChart PDF 放入本地 data/pdfs/（已配置 git 忽略）或从 Google Drive 同步。"))}</li>
-                <li>${esc(t("Run one command in the repository root and push to main:", "在仓库根目录运行一条更新命令并推送至 main："))}</li>
-              </ol>
-              <pre class="bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 font-mono text-xs text-[var(--code-foreground)] overflow-x-auto">python3 scripts/update_all.py --no-sync</pre>
+              ${(state.userExams.length || Object.keys(state.deletedMetrics).length) ? `<button id="reset-local-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--error)] hover:border-[var(--error)] cursor-pointer">${esc(t("Reset Local Edits", "重置本地修改"))}</button>` : ""}
             </div>
 
             <!-- Stored Exams Management -->
             <div class="space-y-2">
-              <div class="text-xs font-semibold text-[var(--foreground)]">${esc(t("Loaded Exams", "当前已载入的体检记录"))}</div>
+              <div class="text-xs font-semibold text-[var(--foreground)]">${esc(t("Loaded Exams (Merged View)", "当前已载入的体检记录（合并视图）"))}</div>
               <div class="space-y-1.5">
-                ${exams.map(ex => `
-                  <div class="surface-subtle border border-[var(--border)] rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span class="font-mono font-medium text-[var(--foreground)]">${esc(ex.exam_date)}</span>
-                      <span class="text-[var(--muted-foreground)] ml-2">${Object.keys(ex.metrics || {}).length} ${esc(t("metrics", "项指标"))}</span>
-                      <span class="ml-2 px-1.5 py-0.5 rounded-full ${ex.source_type === "user" ? "pill-primary" : (ex.is_demo ? "pill-warning" : "pill-muted")}">${esc(ex.source_type)}</span>
+                ${exams.map(ex => {
+                  const badgeCls = ex.source_type === "merged" ? "pill-primary" : (ex.source_type === "user" ? "pill-success" : (ex.is_demo ? "pill-warning" : "pill-muted"));
+                  const badgeLbl = ex.source_type === "merged"
+                    ? t(`merged (+${ex.user_metric_count || 0} local)`, `已合并 (+${ex.user_metric_count || 0} 本地项)`)
+                    : ex.source_type;
+                  return `
+                    <div class="surface-subtle border border-[var(--border)] rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <div class="min-w-0">
+                        <span class="font-mono font-medium text-[var(--foreground)]">${esc(ex.exam_date)}</span>
+                        <span class="text-[var(--muted-foreground)] ml-2">${Object.keys(ex.metrics || {}).length} ${esc(t("metrics", "项指标"))}</span>
+                        <span class="ml-2 px-1.5 py-0.5 rounded-full ${badgeCls}">${esc(badgeLbl)}</span>
+                      </div>
+                      ${(ex.source_type === "user" || ex.source_type === "merged") ? `
+                        <button data-delete-exam="${esc(ex.exam_date)}" class="text-[var(--error)] hover:underline cursor-pointer shrink-0">
+                          ${ex.source_type === "merged" ? esc(t("Clear Local Additions", "清除本地增改")) : esc(t("Remove Exam", "删除该次体检"))}
+                        </button>
+                      ` : ""}
                     </div>
-                    ${ex.source_type === "user" ? `<button data-delete-exam="${esc(ex.exam_date)}" class="text-[var(--error)] hover:underline cursor-pointer">${esc(t("Remove", "删除"))}</button>` : ""}
-                  </div>
-                `).join("")}
+                  `;
+                }).join("")}
               </div>
             </div>
+
+            <!-- Quick Custom Biomarker Form -->
+            <form id="custom-metric-form" class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-2.5 text-xs">
+              <div class="font-semibold text-[var(--foreground)]">${esc(t("Quick Add Any Custom Biomarker", "快速添加任意自定义指标"))}</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="cm-name" required placeholder="${esc(t("Metric Name (e.g. hs-CRP)", "指标名称（如 hs-CRP）"))}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 focus-ring" />
+                <input type="date" id="cm-date" required value="${esc(defaultFormDate)}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" />
+                <input type="number" step="any" id="cm-val" required placeholder="${esc(t("Value (e.g. 0.6)", "数值（如 0.6）"))}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" />
+                <input type="text" id="cm-unit" placeholder="${esc(t("Unit (e.g. mg/L)", "单位（如 mg/L）"))}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" />
+                <input type="number" step="any" id="cm-low" placeholder="${esc(t("Ref Low (opt)", "参考下限（可选）"))}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" />
+                <input type="number" step="any" id="cm-high" placeholder="${esc(t("Ref High (opt)", "参考上限（可选）"))}" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 font-mono focus-ring" />
+              </div>
+              <button type="submit" class="px-3 py-1.5 rounded-lg font-medium lang-active cursor-pointer">${esc(t("+ Add & Merge Metric", "+ 添加并合并该指标"))}</button>
+            </form>
           </section>
         </div>
 
-        <!-- Method 3: Guided Manual Entry Form -->
+        <!-- Method 3: Guided Manual Entry Form (Merge into Existing OR Create New Exam) -->
         <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
           <div class="space-y-1">
-            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("3. Quick Guided Exam Entry (Including Future CMP / HbA1c / TSH)", "3. 手动录入新年度体检（含预置血糖/甲状腺扩展项）"))}</h2>
-            <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Enter any subset of metrics for a new exam date—leave blank any panel not tested. Reference ranges, status flags, ratios, and trends update automatically.", "输入新体检日期及任意已测指标（未测项目留空即可），系统将自动计算参考范围、异常标记、衍生比值与趋势图。"))}</p>
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("3. Guided Exam Entry (Merge Into Current Exam or Add Next Year)", "3. 分项手动录入（合并至当前体检或新增年度体检）"))}</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Enter any subset of metrics—leave untouched metrics blank. Existing results for the chosen date are preserved and merged automatically.", "填写任意需要新增或更新的指标（未填项目保持原样不被覆盖），支持合并到 2026-12-08 或创建 2027 新体检。"))}</p>
           </div>
 
           <form id="manual-exam-form" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label class="space-y-1 text-xs">
-                <span class="font-medium text-[var(--foreground)]">${esc(t("Collection Date *", "体检日期 *"))}</span>
-                <input type="date" id="new-exam-date" value="2027-12-08" required class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring" />
+                <span class="font-medium text-[var(--foreground)]">${esc(t("Target Collection Date *", "目标体检日期 *"))}</span>
+                <input type="date" id="new-exam-date" value="${esc(defaultFormDate)}" required class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-mono focus-ring" />
               </label>
               <label class="space-y-1 text-xs">
                 <span class="font-medium text-[var(--foreground)]">${esc(t("Resulting Lab", "检验机构"))}</span>
                 <input type="text" id="new-exam-lab" value="QUEST" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring" />
               </label>
-              <label class="space-y-1 text-xs">
-                <span class="font-medium text-[var(--foreground)]">${esc(t("PCP / Provider", "主治医生"))}</span>
-                <input type="text" id="new-exam-pcp" value="${esc(baseRecords.patient?.pcp || "")}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring" />
-              </label>
+              <div class="space-y-1 text-xs">
+                <span class="font-medium text-[var(--foreground)]">${esc(t("Quick Date Preset", "快速日期预设"))}</span>
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                  <button type="button" data-set-form-date="${esc(defaultFormDate)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] font-mono cursor-pointer">${esc(defaultFormDate)} (${esc(t("Merge", "合并"))})</button>
+                  <button type="button" data-set-form-date="2027-12-08" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)] font-mono cursor-pointer">2027-12-08 (${esc(t("New", "新增"))})</button>
+                </div>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -1426,7 +1692,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-              <button type="submit" class="px-4 py-2 rounded-lg text-xs font-medium lang-active cursor-pointer">${esc(t("Save & Merge Exam Into Dashboard", "保存并合并至仪表盘"))}</button>
+              <button type="submit" class="px-4 py-2 rounded-lg text-xs font-medium lang-active cursor-pointer">${esc(t("Save & Merge Into Dashboard", "保存并合并至仪表盘"))}</button>
               <button type="reset" class="px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">${esc(t("Clear Form", "清空表单"))}</button>
             </div>
           </form>
@@ -1434,12 +1700,87 @@
       `;
     }
 
-    // ==================== IN-BROWSER PARSERS & IMPORTERS ====================
+    // ==================== IN-BROWSER PDF.JS & UNIVERSAL MYCHART PARSER ====================
+    let pdfJsLoadPromise = null;
+    function loadPdfJs() {
+      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+      if (pdfJsLoadPromise) return pdfJsLoadPromise;
+      const cdns = [
+        {
+          lib: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+          worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"
+        },
+        {
+          lib: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+          worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+        }
+      ];
+      pdfJsLoadPromise = (async () => {
+        for (const src of cdns) {
+          try {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement("script");
+              s.src = src.lib;
+              s.async = true;
+              s.onload = resolve;
+              s.onerror = reject;
+              document.head.appendChild(s);
+            });
+            if (window.pdfjsLib) {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = src.worker;
+              return window.pdfjsLib;
+            }
+          } catch {}
+        }
+        pdfJsLoadPromise = null;
+        throw new Error(t(
+          "Could not load PDF.js engine (offline or blocked by sandbox CSP). You can still paste the PDF text directly below.",
+          "无法加载 PDF.js 引擎（可能处于离线或受限沙箱环境）。您仍可直接复制 PDF 文本粘贴到下方文本框中导入。"
+        ));
+      })();
+      return pdfJsLoadPromise;
+    }
+
+    async function extractTextFromPdfFile(file) {
+      const pdfjs = await loadPdfJs();
+      const buf = await file.arrayBuffer();
+      let doc;
+      try {
+        doc = await pdfjs.getDocument({ data: buf }).promise;
+      } catch {
+        doc = await pdfjs.getDocument({ data: buf, disableWorker: true }).promise;
+      }
+      const allLines = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        const page = await doc.getPage(p);
+        const content = await page.getTextContent();
+        let line = "";
+        let lastY = null;
+        for (const item of content.items) {
+          const str = (item.str || "").trim();
+          const y = item.transform ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 3.5) {
+            if (line.trim()) allLines.push(line.trim());
+            line = "";
+          }
+          if (str) line += (line ? " " : "") + str;
+          if (item.hasEOL) {
+            if (line.trim()) allLines.push(line.trim());
+            line = "";
+          }
+          if (y !== null) lastY = y;
+        }
+        if (line.trim()) allLines.push(line.trim());
+      }
+      return allLines.join("\n");
+    }
+
     function buildAliasMap() {
       const map = new Map();
       for (const [id, info] of Object.entries(knowledge.metrics)) {
         map.set(norm(id), id);
         map.set(norm(info.name_en), id);
+        if (info.short_en) map.set(norm(info.short_en), id);
         for (const a of (info.aliases || [])) map.set(norm(a), id);
       }
       return map;
@@ -1449,89 +1790,337 @@
       return String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     }
 
-    function parseMyChartTextInBrowser(rawText) {
-      const aliasMap = buildAliasMap();
-      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      let examDate = new Date().toISOString().slice(0, 10);
+    function slugify(s) {
+      return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    }
 
-      for (const line of lines) {
-        const mIso = line.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
+    function parseRangeSpecJS(spec) {
+      const s = String(spec || "").trim();
+      let m = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*[-–]\s*([0-9]+(?:\.[0-9]+)?)\s*(.*)$/);
+      if (m) return { refLow: parseFloat(m[1]), refHigh: parseFloat(m[2]), unit: m[3].replace("(calc)", "").trim() };
+      m = s.match(/^(?:<=|<|≤|<\s*OR\s*=)\s*([0-9]+(?:\.[0-9]+)?)\s*(.*)$/i);
+      if (m) return { refLow: null, refHigh: parseFloat(m[1]), unit: m[2].replace("(calc)", "").trim() };
+      m = s.match(/^(?:>=|>|≥|>\s*OR\s*=)\s*([0-9]+(?:\.[0-9]+)?)\s*(.*)$/i);
+      if (m) return { refLow: parseFloat(m[1]), refHigh: null, unit: m[2].replace("(calc)", "").trim() };
+      return { refLow: null, refHigh: null, unit: "" };
+    }
+
+    function extractNumericToken(line) {
+      // Matches standalone number optionally followed by unit and/or Low/High flag:
+      // e.g. "5.3", "5.3%", "5.3 %", "23 ng/mL Low", "84 mg/dL", "4.5 Thousand/uL"
+      const m = String(line).trim().match(/^([+-]?\d+(?:\.\d+)?)\s*(%|mg\/dL|g\/dL|ng\/mL|pg\/mL|fL|pg|mIU\/L|uIU\/mL|U\/L|mmol\/L|Thousand\/uL|Million\/uL|mL\/min\/1\.73m2|ratio)?\s*(Low|High|Abnormal|L|H)?$/i);
+      if (!m) return null;
+      return {
+        val: parseFloat(m[1]),
+        unit: m[2] || "",
+        flag: m[3] ? (/^l/i.test(m[3]) ? "Low" : (/^h/i.test(m[3]) ? "High" : m[3])) : null
+      };
+    }
+
+    function parseMyChartTextInBrowser(rawText, fallbackDate = null, sourceLabel = "Pasted MyChart Report") {
+      const aliasMap = buildAliasMap();
+      const rawLines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const lines = rawLines.filter(l => {
+        if (l.startsWith("https://www.mypremisehealth.com/")) return false;
+        if (l === "My Premise Health - Test Details") return false;
+        if (/^\d{1,2}\/\d{1,2}\/\d{2,4},\s+\d{1,2}:\d{2}\s+[AP]M$/.test(l)) return false;
+        if (/^\d+\/\d+$/.test(l)) return false;
+        if (l.startsWith("MyChart® licensed from Epic")) return false;
+        return true;
+      });
+
+      // 1. Extract exam date (from text or filename), else fallback to currently selected exam date
+      let examDate = null;
+      const dateSearchText = `${sourceLabel}\n${lines.join("\n")}`;
+      for (const line of dateSearchText.split(/\r?\n/)) {
+        const mIso = line.match(/\b(20\d{2})[-_/](\d{2})[-_/](\d{2})\b/);
         if (mIso) { examDate = `${mIso[1]}-${mIso[2]}-${mIso[3]}`; break; }
-        const mText = line.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})/i);
+        const mText = line.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(20\d{2})/i);
         if (mText) {
           const parsed = new Date(`${mText[1]} ${mText[2]}, ${mText[3]}`);
           if (!isNaN(parsed)) { examDate = parsed.toISOString().slice(0, 10); break; }
         }
+        const mUs = line.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+        if (mUs && !/DOB/i.test(line)) {
+          examDate = `${mUs[3]}-${mUs[1].padStart(2, "0")}-${mUs[2].padStart(2, "0")}`;
+          break;
+        }
       }
+      const dateInferred = !examDate;
+      if (!examDate) examDate = fallbackDate || new Date().toISOString().slice(0, 10);
 
+      const rangePrefixes = ["Normal range:", "Normal value:", "Reference range:", "Standard range:"];
       const metrics = {};
-      for (let i = 0; i < lines.length; i++) {
-        const id = aliasMap.get(norm(lines[i]));
+
+      // 2. Pass A: Single-line key/value patterns like "Hemoglobin A1c: 5.3%" or "HbA1c  5.3 %  <5.7%"
+      for (const line of lines) {
+        const mInline = line.match(/^([A-Za-z][A-Za-z0-9\s(),./%-]{1,45}?)(?:\s*[:=\t]\s*|\s{2,})([+-]?\d+(?:\.\d+)?)\s*(%|mg\/dL|g\/dL|ng\/mL|pg\/mL|fL|pg|mIU\/L|U\/L|mmol\/L|Thousand\/uL|Million\/uL)?(?:\s+(Low|High))?/i);
+        if (!mInline) continue;
+        const id = aliasMap.get(norm(mInline[1]));
         if (!id) continue;
         const kb = getMetricMeta(id);
-        // Look ahead up to 35 lines (stopping at the next metric or page footer) to handle long clinical notes
-        let foundVal = null;
-        let explicitFlag = null;
+        const val = parseFloat(mInline[2]);
+        const unit = mInline[3] || kb.unit;
+        const flag = mInline[4] || null;
+        metrics[id] = {
+          id, raw_name: mInline[1].trim(), panel: kb.panel, value: val, unit,
+          ref_low: kb.ref_low, ref_high: kb.ref_high, flag,
+          status: computeStatus(val, kb.ref_low, kb.ref_high, kb.direction, flag),
+          source_file: sourceLabel
+        };
+      }
+
+      // 3. Pass B: Multi-line MyChart cards (known aliases + auto-discovered unknown cards)
+      const isRangeLine = (l) => rangePrefixes.some(p => l.toLowerCase().startsWith(p.toLowerCase()));
+      const skipSet = new Set(["results", "new", "value", "see note 1", "note 1", "quest", "not yet reviewed by care team."]);
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const low = line.toLowerCase();
+        if (skipSet.has(low) || extractNumericToken(line)) continue;
+        if (isRangeLine(line)) continue;
+        if (/^(?:mg\/dL|g\/dL|ng\/mL|pg\/mL|fL|pg|%|mIU\/L|uIU\/mL|U\/L|mmol\/L|Thousand\/uL|Million\/uL)(?:\s*\(calc\))?$/i.test(line)) continue;
+
+        let id = aliasMap.get(norm(line));
+        const next1 = lines[i + 1] || "";
+        const next2 = lines[i + 2] || "";
+        const isUnitSubline = /^(?:mg\/dL|g\/dL|ng\/mL|pg\/mL|fL|pg|%|mIU\/L|uIU\/mL|U\/L|mmol\/L|Thousand\/uL|Million\/uL)(?:\s*\(calc\))?$/i.test(next1);
+        const hasRangeNext = isRangeLine(next1) || (isUnitSubline && isRangeLine(next2));
+
+        // If line is a page/panel title like "Vitamin D 25 Hydroxy Total" followed by "Collected on...", skip header
+        if (next1.startsWith("Collected on")) continue;
+
+        // Auto-discover unknown metric if immediately followed by a reference range line (and not a key:value line)
+        if (!id && hasRangeNext && !line.includes(":") && !/^(Name:|Ordering provider:|Collection date:|Result date:|Specimens:|Result status:|Resulting lab:)/i.test(line)) {
+          id = slugify(line);
+        }
+        if (!id) continue;
+
+        const kb = getMetricMeta(id, { raw_name: line });
         const rawWindow = lines.slice(i + 1, i + 36);
         const windowLines = [];
         for (let j = 0; j < rawWindow.length; j++) {
           const wl = rawWindow[j];
-          if (j > 0 && aliasMap.has(norm(wl))) break;
-          if (wl === "My Premise Health - Test Details" || wl.startsWith("https://www.mypremisehealth.com/")) break;
+          if (j > 0 && aliasMap.has(norm(wl)) && !wl.toLowerCase().includes("status")) break;
+          if (j > 1 && isRangeLine(wl) && windowLines.some(isRangeLine)) {
+            windowLines.pop(); // Previous line was next metric's title
+            break;
+          }
           windowLines.push(wl);
         }
-        const valIdx = windowLines.findIndex(l => l.toLowerCase() === "value");
-        if (valIdx !== -1 && windowLines[valIdx + 1] && /^[+-]?\d+(\.\d+)?$/.test(windowLines[valIdx + 1])) {
-          foundVal = parseFloat(windowLines[valIdx + 1]);
-          if (windowLines[valIdx + 2] && /^(low|high)$/i.test(windowLines[valIdx + 2])) explicitFlag = windowLines[valIdx + 2];
-        } else {
+
+        let refLow = kb.ref_low;
+        let refHigh = kb.ref_high;
+        let unit = kb.unit || "";
+        for (const wl of windowLines) {
+          if (isRangeLine(wl)) {
+            const spec = wl.split(":").slice(1).join(":").trim();
+            const p = parseRangeSpecJS(spec);
+            if (p.refLow != null || p.refHigh != null) { refLow = p.refLow; refHigh = p.refHigh; }
+            if (p.unit) unit = p.unit;
+            break;
+          }
+        }
+
+        let foundVal = null;
+        let explicitFlag = null;
+
+        // Pattern 1: "Value" line followed by numeric line, OR "Value: 5.3%"
+        for (let j = 0; j < windowLines.length; j++) {
+          const wl = windowLines[j];
+          const inlineVal = wl.match(/^Value\s*[:\s]+(.+)$/i);
+          if (inlineVal) {
+            const tok = extractNumericToken(inlineVal[1]);
+            if (tok) {
+              foundVal = tok.val;
+              if (tok.unit && !unit) unit = tok.unit;
+              explicitFlag = tok.flag;
+              break;
+            }
+          }
+          if (wl.toLowerCase() === "value" && windowLines[j + 1]) {
+            const tok = extractNumericToken(windowLines[j + 1]);
+            if (tok) {
+              foundVal = tok.val;
+              if (tok.unit && !unit) unit = tok.unit;
+              explicitFlag = tok.flag;
+              if (!explicitFlag && windowLines[j + 2] && /^(low|high)$/i.test(windowLines[j + 2])) {
+                explicitFlag = windowLines[j + 2];
+              }
+              break;
+            }
+          }
+        }
+
+        // Pattern 2: Range bar / standalone numeric value (deduplicating tick pairs like 30, 30, 100, 100, 23, Low)
+        if (foundVal == null) {
           const nums = [];
           for (let j = 0; j < windowLines.length; j++) {
-            if (/^[+-]?\d+(\.\d+)?$/.test(windowLines[j])) nums.push({ idx: j, val: parseFloat(windowLines[j]) });
+            const tok = extractNumericToken(windowLines[j]);
+            if (tok) nums.push({ idx: j, ...tok });
           }
           if (nums.length) {
             const last = nums[nums.length - 1];
             foundVal = last.val;
-            if (windowLines[last.idx + 1] && /^(low|high)$/i.test(windowLines[last.idx + 1])) explicitFlag = windowLines[last.idx + 1];
+            if (last.unit && !unit) unit = last.unit;
+            explicitFlag = last.flag;
+            if (!explicitFlag && windowLines[last.idx + 1] && /^(low|high)$/i.test(windowLines[last.idx + 1])) {
+              explicitFlag = windowLines[last.idx + 1];
+            }
           }
         }
+
         if (foundVal != null) {
           metrics[id] = {
             id,
-            raw_name: lines[i],
-            panel: kb.panel,
+            raw_name: line,
+            panel: kb.panel || "other",
             value: foundVal,
-            unit: kb.unit,
-            ref_low: kb.ref_low,
-            ref_high: kb.ref_high,
+            unit,
+            ref_low: refLow,
+            ref_high: refHigh,
             flag: explicitFlag,
-            status: computeStatus(foundVal, kb.ref_low, kb.ref_high, kb.direction, explicitFlag),
-            source_file: "Pasted MyChart Report"
+            status: computeStatus(foundVal, refLow, refHigh, kb.direction, explicitFlag),
+            source_file: sourceLabel
           };
         }
       }
-      return { examDate, metrics };
+
+      return { examDate, dateInferred, metrics };
+    }
+
+    function openImportPreview(examDate, metricsObj, sourceLabel, dateInferred = false) {
+      const rows = Object.values(metricsObj).map(m => ({ ...m, selected: true }));
+      if (!rows.length) {
+        state.importError = t(
+          "No lab metrics were detected. Verify the file/text contains test names and numeric values, or use the guided form below.",
+          "未能识别到有效化验指标。请确认文件或文本中包含指标名称与数值，或使用下方手动录入表单。"
+        );
+        render();
+        return;
+      }
+      state.importError = null;
+      state.importPreview = { examDate, dateInferred, sourceLabel, rows };
+      state.tab = "extend";
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function upsertUserExam(newExam) {
+      const allBefore = getAllExams();
+      const existingMerged = allBefore.find(e => e.exam_date === newExam.exam_date);
+      const existingBeforeCount = existingMerged ? Object.keys(existingMerged.metrics || {}).length : 0;
+
       const idx = state.userExams.findIndex(e => e.exam_date === newExam.exam_date);
       if (idx >= 0) {
+        const files = Array.from(new Set([...(state.userExams[idx].source_files || []), ...(newExam.source_files || [])].filter(Boolean)));
         state.userExams[idx] = {
           ...state.userExams[idx],
           ...newExam,
-          metrics: { ...state.userExams[idx].metrics, ...newExam.metrics }
+          source_files: files,
+          metrics: { ...(state.userExams[idx].metrics || {}), ...(newExam.metrics || {}) }
         };
       } else {
-        state.userExams.push(newExam);
+        state.userExams.push({
+          ...newExam,
+          source_files: [...(newExam.source_files || [])],
+          metrics: { ...(newExam.metrics || {}) }
+        });
       }
+
+      // Clear any deleted tombstone for newly imported metrics
+      if (state.deletedMetrics[newExam.exam_date]) {
+        const incomingIds = new Set(Object.keys(newExam.metrics || {}));
+        state.deletedMetrics[newExam.exam_date] = state.deletedMetrics[newExam.exam_date].filter(id => !incomingIds.has(id));
+        saveLocal(STORAGE_KEY_DELETED, state.deletedMetrics);
+      }
+
       saveLocal(STORAGE_KEY_EXAMS, state.userExams);
       state.selectedDate = newExam.exam_date;
+      state.importPreview = null;
+      state.importError = null;
+
+      const mergedAfter = getAllExams().find(e => e.exam_date === newExam.exam_date);
+      const totalAfter = mergedAfter ? Object.keys(mergedAfter.metrics || {}).length : Object.keys(newExam.metrics || {}).length;
+      const incomingCount = Object.keys(newExam.metrics || {}).length;
+
       state.toast = t(
-        `Saved ${Object.keys(newExam.metrics).length} metrics for ${newExam.exam_date}. Trends & insights updated!`,
-        `已保存 ${newExam.exam_date} 的 ${Object.keys(newExam.metrics).length} 项指标，趋势与建议已实时更新！`
+        `Merged ${incomingCount} metric(s) into ${newExam.exam_date} — now ${totalAfter} total metrics (previous ${existingBeforeCount} preserved).`,
+        `已成功合并 ${incomingCount} 项指标至 ${newExam.exam_date} —— 当前共 ${totalAfter} 项指标（原有 ${existingBeforeCount} 项已完整保留）。`
       );
       state.tab = "overview";
       render();
+    }
+
+    async function handleImportedFiles(fileList, currentExam) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      state.importBusy = true;
+      state.importError = null;
+      render();
+
+      const fallbackDate = currentExam && !currentExam.is_demo ? currentExam.exam_date : new Date().toISOString().slice(0, 10);
+      const combinedMetrics = {};
+      let detectedDate = null;
+      let anyInferred = true;
+      const sourceNames = [];
+
+      try {
+        for (const file of files) {
+          sourceNames.push(file.name);
+          const lowerName = file.name.toLowerCase();
+
+          if (lowerName.endsWith(".pdf")) {
+            const pdfText = await extractTextFromPdfFile(file);
+            const parsed = parseMyChartTextInBrowser(pdfText, fallbackDate, file.name);
+            if (!parsed.dateInferred && !detectedDate) { detectedDate = parsed.examDate; anyInferred = false; }
+            Object.assign(combinedMetrics, parsed.metrics);
+          } else if (lowerName.endsWith(".json")) {
+            const obj = JSON.parse(await file.text());
+            const incomingExams = Array.isArray(obj.exams) ? obj.exams : (obj.exam_date ? [obj] : []);
+            if (!incomingExams.length) throw new Error("JSON must contain an exams array or exam_date object.");
+            if (incomingExams.length > 1) {
+              for (const ex of incomingExams) upsertUserExam(ex);
+              state.importBusy = false;
+              return;
+            }
+            detectedDate = incomingExams[0].exam_date;
+            anyInferred = false;
+            Object.assign(combinedMetrics, incomingExams[0].metrics || {});
+          } else if (lowerName.endsWith(".csv")) {
+            const aliasMap = buildAliasMap();
+            const rows = (await file.text()).split(/\r?\n/).map(r => r.trim()).filter(Boolean);
+            const header = rows[0].split(",").map(h => h.trim().toLowerCase());
+            const dIdx = header.findIndex(h => h.includes("date"));
+            const mIdx = header.findIndex(h => h.includes("metric") || h.includes("id") || h.includes("name"));
+            const vIdx = header.findIndex(h => h.includes("value"));
+            for (const row of rows.slice(1)) {
+              const cols = row.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+              const dt = cols[dIdx] || fallbackDate;
+              if (cols[dIdx] && !detectedDate) { detectedDate = dt; anyInferred = false; }
+              const id = aliasMap.get(norm(cols[mIdx] || "")) || slugify(cols[mIdx] || "");
+              const val = parseFloat(cols[vIdx]);
+              if (!id || isNaN(val)) continue;
+              const kb = getMetricMeta(id);
+              combinedMetrics[id] = {
+                id, panel: kb.panel, value: val, unit: kb.unit, ref_low: kb.ref_low, ref_high: kb.ref_high,
+                status: computeStatus(val, kb.ref_low, kb.ref_high, kb.direction), source_file: file.name
+              };
+            }
+          } else {
+            const txt = await file.text();
+            const parsed = parseMyChartTextInBrowser(txt, fallbackDate, file.name);
+            if (!parsed.dateInferred && !detectedDate) { detectedDate = parsed.examDate; anyInferred = false; }
+            Object.assign(combinedMetrics, parsed.metrics);
+          }
+        }
+        state.importBusy = false;
+        openImportPreview(detectedDate || fallbackDate, combinedMetrics, sourceNames.join(", "), anyInferred);
+      } catch (err) {
+        state.importBusy = false;
+        state.importError = `${t("Import failed:", "导入失败:")} ${err.message}`;
+        render();
+      }
     }
 
     function downloadFile(filename, content, mime) {
@@ -1563,14 +2152,17 @@
       else if (state.tab === "metrics") main.innerHTML = renderMetrics(exams, currentExam, prevExam);
       else if (state.tab === "trends") main.innerHTML = renderTrends(exams, currentExam, prevExam);
       else if (state.tab === "insights") main.innerHTML = renderInsights(exams, currentExam);
-      else if (state.tab === "extend") main.innerHTML = renderExtend(exams);
+      else if (state.tab === "extend") main.innerHTML = renderExtend(exams, currentExam);
 
-      bindDynamicEvents(exams);
+      bindDynamicEvents(exams, currentExam);
     }
 
-    function bindDynamicEvents(exams) {
+    function bindDynamicEvents(exams, currentExam) {
       const dismiss = document.getElementById("dismiss-toast");
       if (dismiss) dismiss.onclick = () => { state.toast = null; render(); };
+
+      const dismissErr = document.getElementById("dismiss-import-err");
+      if (dismissErr) dismissErr.onclick = () => { state.importError = null; render(); };
 
       document.querySelectorAll("[data-jump-tab]").forEach(el => {
         el.onclick = () => { state.tab = el.dataset.jumpTab; render(); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -1602,8 +2194,66 @@
       document.querySelectorAll("[data-toggle-metric]").forEach(el => {
         el.onclick = () => {
           const id = el.dataset.toggleMetric;
-          if (state.expandedMetrics.has(id)) state.expandedMetrics.delete(id);
-          else state.expandedMetrics.add(id);
+          if (state.expandedMetrics.has(id)) {
+            state.expandedMetrics.delete(id);
+            if (state.editingMetric === id) state.editingMetric = null;
+          } else {
+            state.expandedMetrics.add(id);
+          }
+          render();
+        };
+      });
+
+      // Inline metric editing, reverting, deleting
+      document.querySelectorAll("[data-start-edit]").forEach(el => {
+        el.onclick = () => { state.editingMetric = el.dataset.startEdit; render(); };
+      });
+      document.querySelectorAll("[data-cancel-edit]").forEach(el => {
+        el.onclick = () => { state.editingMetric = null; render(); };
+      });
+      document.querySelectorAll("[data-inline-edit-form]").forEach(form => {
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const id = form.dataset.inlineEditForm;
+          const kb = getMetricMeta(id, currentExam.metrics[id] || {});
+          const fd = new FormData(form);
+          const val = parseFloat(fd.get("value"));
+          if (isNaN(val)) return;
+          const unit = String(fd.get("unit") || "").trim();
+          const refLowRaw = String(fd.get("ref_low") || "").trim();
+          const refHighRaw = String(fd.get("ref_high") || "").trim();
+          const refLow = refLowRaw === "" ? null : parseFloat(refLowRaw);
+          const refHigh = refHighRaw === "" ? null : parseFloat(refHighRaw);
+          const existing = currentExam.metrics[id] || {};
+          saveSingleMetricEdit(currentExam.exam_date, id, {
+            ...existing,
+            id,
+            panel: existing.panel || kb.panel,
+            value: val,
+            unit: unit || kb.unit,
+            ref_low: isNaN(refLow) ? null : refLow,
+            ref_high: isNaN(refHigh) ? null : refHigh,
+            flag: null,
+            status: computeStatus(val, isNaN(refLow) ? null : refLow, isNaN(refHigh) ? null : refHigh, kb.direction),
+            source_file: existing.source_file || "Manual Edit"
+          });
+          state.editingMetric = null;
+          render();
+        };
+      });
+      document.querySelectorAll("[data-revert-metric]").forEach(el => {
+        el.onclick = () => {
+          revertSingleMetric(currentExam.exam_date, el.dataset.revertMetric);
+          state.editingMetric = null;
+          render();
+        };
+      });
+      document.querySelectorAll("[data-delete-metric]").forEach(el => {
+        el.onclick = () => {
+          const id = el.dataset.deleteMetric;
+          if (!confirm(t("Remove this metric from this exam date?", "确认从该次体检中删除此项指标？"))) return;
+          deleteSingleMetric(currentExam.exam_date, id);
+          state.editingMetric = null;
           render();
         };
       });
@@ -1637,12 +2287,11 @@
 
       const expAll = document.getElementById("expand-all-btn");
       if (expAll) expAll.onclick = () => {
-        const cur = exams.find(e => e.exam_date === state.selectedDate);
-        Object.keys(cur?.metrics || {}).forEach(id => state.expandedMetrics.add(id));
+        Object.keys(currentExam?.metrics || {}).forEach(id => state.expandedMetrics.add(id));
         render();
       };
       const colAll = document.getElementById("collapse-all-btn");
-      if (colAll) colAll.onclick = () => { state.expandedMetrics.clear(); render(); };
+      if (colAll) colAll.onclick = () => { state.expandedMetrics.clear(); state.editingMetric = null; render(); };
 
       // Trends events
       const demoBtn = document.getElementById("toggle-demo-btn");
@@ -1669,86 +2318,149 @@
         };
       });
 
-      // Extend tab events
-      const pasteBtn = document.getElementById("parse-paste-btn");
-      if (pasteBtn) pasteBtn.onclick = () => {
-        const txt = document.getElementById("paste-mychart")?.value || "";
-        const parsed = parseMyChartTextInBrowser(txt);
-        const count = Object.keys(parsed.metrics).length;
-        if (!count) {
-          alert(t("Could not find recognized metrics in pasted text. Try entering values in the guided form below.", "未能在粘贴文本中识别出已知指标，建议改用下方手动录入表单。"));
-          return;
+      // Pre-Merge Preview Events
+      const cancelPrev = document.getElementById("cancel-preview-btn");
+      if (cancelPrev) cancelPrev.onclick = () => { state.importPreview = null; render(); };
+
+      const prevDateInput = document.getElementById("preview-exam-date");
+      if (prevDateInput) prevDateInput.onchange = (e) => {
+        if (state.importPreview && e.target.value) {
+          state.importPreview.examDate = e.target.value;
+          state.importPreview.dateInferred = false;
+          render();
         }
+      };
+
+      document.querySelectorAll("[data-preview-date]").forEach(btn => {
+        btn.onclick = () => {
+          if (state.importPreview) {
+            state.importPreview.examDate = btn.dataset.previewDate;
+            state.importPreview.dateInferred = false;
+            render();
+          }
+        };
+      });
+
+      document.querySelectorAll("[data-preview-check]").forEach(cb => {
+        cb.onchange = (e) => {
+          const i = Number(cb.dataset.previewCheck);
+          if (state.importPreview?.rows[i]) { state.importPreview.rows[i].selected = e.target.checked; render(); }
+        };
+      });
+
+      document.querySelectorAll("[data-preview-val]").forEach(inp => {
+        inp.onchange = (e) => {
+          const i = Number(inp.dataset.previewVal);
+          const v = parseFloat(e.target.value);
+          if (state.importPreview?.rows[i] && !isNaN(v)) {
+            const r = state.importPreview.rows[i];
+            const kb = getMetricMeta(r.id, r);
+            r.value = v;
+            r.status = computeStatus(v, r.ref_low, r.ref_high, kb.direction);
+            render();
+          }
+        };
+      });
+
+      document.querySelectorAll("[data-preview-unit]").forEach(inp => {
+        inp.onchange = (e) => {
+          const i = Number(inp.dataset.previewUnit);
+          if (state.importPreview?.rows[i]) state.importPreview.rows[i].unit = e.target.value.trim();
+        };
+      });
+
+      const confirmMergeBtn = document.getElementById("confirm-preview-merge-btn");
+      if (confirmMergeBtn) confirmMergeBtn.onclick = () => {
+        const prev = state.importPreview;
+        if (!prev) return;
+        const selectedMetrics = {};
+        for (const r of prev.rows) {
+          if (!r.selected) continue;
+          const { selected, ...clean } = r;
+          selectedMetrics[clean.id] = clean;
+        }
+        if (!Object.keys(selectedMetrics).length) return;
         upsertUserExam({
-          exam_date: parsed.examDate,
-          exam_label: `Imported Exam (${parsed.examDate})`,
-          exam_label_zh: `导入体检 (${parsed.examDate})`,
-          lab: "MyChart Import",
-          pcp: baseRecords.patient?.pcp || "",
+          exam_date: prev.examDate,
+          exam_label: `Annual Physical (${prev.examDate})`,
+          exam_label_zh: `年度体检 (${prev.examDate})`,
+          lab: "QUEST",
           care_team_reviewed: true,
-          source_files: ["Pasted MyChart Text"],
-          metrics: parsed.metrics
+          source_files: [prev.sourceLabel],
+          metrics: selectedMetrics
         });
       };
 
-      const fileInput = document.getElementById("file-import-input");
-      if (fileInput) fileInput.onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const content = String(reader.result || "");
-          try {
-            if (file.name.endsWith(".json")) {
-              const obj = JSON.parse(content);
-              const incomingExams = Array.isArray(obj.exams) ? obj.exams : (obj.exam_date ? [obj] : []);
-              if (!incomingExams.length) throw new Error("No exams array or exam_date found");
-              for (const ex of incomingExams) upsertUserExam(ex);
-            } else if (file.name.endsWith(".csv")) {
-              const aliasMap = buildAliasMap();
-              const rows = content.split(/\r?\n/).map(r => r.trim()).filter(Boolean);
-              const header = rows[0].split(",").map(h => h.trim().toLowerCase());
-              const dIdx = header.findIndex(h => h.includes("date"));
-              const mIdx = header.findIndex(h => h.includes("metric") || h.includes("id") || h.includes("name"));
-              const vIdx = header.findIndex(h => h.includes("value"));
-              const byDate = {};
-              for (const row of rows.slice(1)) {
-                const cols = row.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
-                const dt = cols[dIdx] || new Date().toISOString().slice(0, 10);
-                const id = aliasMap.get(norm(cols[mIdx] || "")) || norm(cols[mIdx] || "").replace(/\s+/g, "_");
-                const val = parseFloat(cols[vIdx]);
-                if (!id || isNaN(val)) continue;
-                const kb = getMetricMeta(id);
-                if (!byDate[dt]) byDate[dt] = { exam_date: dt, lab: "CSV Import", pcp: baseRecords.patient?.pcp || "", care_team_reviewed: true, source_files: [file.name], metrics: {} };
-                byDate[dt].metrics[id] = {
-                  id, panel: kb.panel, value: val, unit: kb.unit, ref_low: kb.ref_low, ref_high: kb.ref_high,
-                  status: computeStatus(val, kb.ref_low, kb.ref_high, kb.direction), source_file: file.name
-                };
-              }
-              const list = Object.values(byDate);
-              if (!list.length) throw new Error("No valid rows found");
-              for (const ex of list) upsertUserExam(ex);
-            } else {
-              const parsed = parseMyChartTextInBrowser(content);
-              if (!Object.keys(parsed.metrics).length) throw new Error("No recognized metrics found");
-              upsertUserExam({
-                exam_date: parsed.examDate, lab: "Text Import", pcp: baseRecords.patient?.pcp || "",
-                care_team_reviewed: true, source_files: [file.name], metrics: parsed.metrics
-              });
-            }
-          } catch (err) {
-            alert(`${t("Import failed:", "导入失败:")} ${err.message}`);
-          }
-        };
-        reader.readAsText(file);
+      // Extend tab: Paste + File Input + Drag & Drop
+      const pasteBtn = document.getElementById("parse-paste-btn");
+      if (pasteBtn) pasteBtn.onclick = () => {
+        const txt = document.getElementById("paste-mychart")?.value || "";
+        const fallbackDate = currentExam && !currentExam.is_demo ? currentExam.exam_date : new Date().toISOString().slice(0, 10);
+        const parsed = parseMyChartTextInBrowser(txt, fallbackDate, "Pasted MyChart Report");
+        openImportPreview(parsed.examDate, parsed.metrics, "Pasted MyChart Report", parsed.dateInferred);
       };
+
+      const fileInput = document.getElementById("file-import-input");
+      if (fileInput) fileInput.onchange = (e) => handleImportedFiles(e.target.files, currentExam);
+
+      const dropzone = document.getElementById("pdf-dropzone");
+      if (dropzone) {
+        dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("border-[var(--primary)]"); };
+        dropzone.ondragleave = () => dropzone.classList.remove("border-[var(--primary)]");
+        dropzone.ondrop = (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("border-[var(--primary)]");
+          handleImportedFiles(e.dataTransfer?.files, currentExam);
+        };
+      }
+
+      // Custom Biomarker quick-add form
+      const customForm = document.getElementById("custom-metric-form");
+      if (customForm) customForm.onsubmit = (e) => {
+        e.preventDefault();
+        const name = document.getElementById("cm-name").value.trim();
+        const dt = document.getElementById("cm-date").value;
+        const val = parseFloat(document.getElementById("cm-val").value);
+        const unit = document.getElementById("cm-unit").value.trim();
+        const loRaw = document.getElementById("cm-low").value.trim();
+        const hiRaw = document.getElementById("cm-high").value.trim();
+        if (!name || !dt || isNaN(val)) return;
+        const aliasMap = buildAliasMap();
+        const id = aliasMap.get(norm(name)) || slugify(name);
+        const kb = getMetricMeta(id, { raw_name: name });
+        const refLow = loRaw === "" ? kb.ref_low : parseFloat(loRaw);
+        const refHigh = hiRaw === "" ? kb.ref_high : parseFloat(hiRaw);
+        upsertUserExam({
+          exam_date: dt,
+          exam_label: `Annual Physical (${dt})`,
+          exam_label_zh: `年度体检 (${dt})`,
+          lab: "Custom Entry",
+          care_team_reviewed: true,
+          source_files: ["Custom Metric Entry"],
+          metrics: {
+            [id]: {
+              id, raw_name: name, panel: kb.panel || "other", value: val,
+              unit: unit || kb.unit || "", ref_low: refLow, ref_high: refHigh, flag: null,
+              status: computeStatus(val, refLow, refHigh, kb.direction),
+              source_file: "Custom Metric Entry"
+            }
+          }
+        });
+      };
+
+      // Quick date preset buttons for guided form
+      document.querySelectorAll("[data-set-form-date]").forEach(btn => {
+        btn.onclick = () => {
+          const inp = document.getElementById("new-exam-date");
+          if (inp) inp.value = btn.dataset.setFormDate;
+        };
+      });
 
       const manualForm = document.getElementById("manual-exam-form");
       if (manualForm) manualForm.onsubmit = (e) => {
         e.preventDefault();
         const examDate = document.getElementById("new-exam-date").value;
         const lab = document.getElementById("new-exam-lab").value.trim() || "QUEST";
-        const pcp = document.getElementById("new-exam-pcp").value.trim();
         const metrics = {};
         manualForm.querySelectorAll("[data-metric-input]").forEach(inp => {
           if (inp.value === "") return;
@@ -1757,20 +2469,15 @@
           const id = inp.dataset.metricInput;
           const kb = getMetricMeta(id);
           metrics[id] = {
-            id,
-            raw_name: kb.name_en,
-            panel: kb.panel,
-            value: val,
-            unit: kb.unit,
-            ref_low: kb.ref_low,
-            ref_high: kb.ref_high,
-            flag: null,
+            id, raw_name: kb.name_en, panel: kb.panel, value: val, unit: kb.unit,
+            ref_low: kb.ref_low, ref_high: kb.ref_high, flag: null,
             status: computeStatus(val, kb.ref_low, kb.ref_high, kb.direction),
             source_file: "Manual Entry"
           };
         });
         if (!Object.keys(metrics).length) {
-          alert(t("Please enter at least one metric value.", "请至少填写一项指标数值。"));
+          state.importError = t("Please enter at least one metric value.", "请至少填写一项指标数值。");
+          render();
           return;
         }
         upsertUserExam({
@@ -1778,7 +2485,6 @@
           exam_label: `Annual Physical (${examDate})`,
           exam_label_zh: `年度体检 (${examDate})`,
           lab,
-          pcp,
           care_team_reviewed: true,
           source_files: ["Manual Dashboard Entry"],
           metrics
@@ -1789,15 +2495,36 @@
         btn.onclick = () => {
           const dt = btn.dataset.deleteExam;
           state.userExams = state.userExams.filter(e => e.exam_date !== dt);
+          delete state.deletedMetrics[dt];
           saveLocal(STORAGE_KEY_EXAMS, state.userExams);
+          saveLocal(STORAGE_KEY_DELETED, state.deletedMetrics);
           state.selectedDate = null;
           render();
         };
       });
 
+      const resetLocalBtn = document.getElementById("reset-local-btn");
+      if (resetLocalBtn) resetLocalBtn.onclick = () => {
+        if (!confirm(t("Reset all browser-local additions and edits back to the embedded baseline?", "确认重置所有浏览器本地增改并还原至基线报告？"))) return;
+        state.userExams = [];
+        state.deletedMetrics = {};
+        state.importPreview = null;
+        saveLocal(STORAGE_KEY_EXAMS, []);
+        saveLocal(STORAGE_KEY_DELETED, {});
+        state.selectedDate = null;
+        render();
+      };
+
       const expJson = document.getElementById("export-json-btn");
       if (expJson) expJson.onclick = () => {
-        const realExams = getAllExams().filter(e => !e.is_demo);
+        const realExams = getAllExams().filter(e => !e.is_demo).map(({ source_type, user_metric_count, ...cleanEx }) => {
+          const cleanMetrics = {};
+          for (const [k, v] of Object.entries(cleanEx.metrics || {})) {
+            const { _origin, ...cm } = v;
+            cleanMetrics[k] = cm;
+          }
+          return { ...cleanEx, metrics: cleanMetrics };
+        });
         const payload = { ...baseRecords, exams: realExams };
         downloadFile("health_records.json", JSON.stringify(payload, null, 2), "application/json");
       };
