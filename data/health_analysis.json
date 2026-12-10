@@ -1,0 +1,327 @@
+{
+  "latest_exam_date": "2026-12-08",
+  "exam_count": 1,
+  "has_previous_exam": false,
+  "summary": {
+    "total_metrics": 17,
+    "in_range_count": 16,
+    "out_of_range_count": 1,
+    "borderline_count": 1,
+    "in_range_pct": 94.1
+  },
+  "derived_indices": [
+    {
+      "id": "tg_hdl_ratio",
+      "name_en": "TG / HDL-C Ratio",
+      "name_zh": "甘油三酯 / HDL 比值",
+      "value": 1.2,
+      "unit": "ratio",
+      "target_en": "< 2.0 (Optimal)",
+      "target_zh": "< 2.0（理想）",
+      "status": "optimal",
+      "note_en": "Surrogate marker for insulin sensitivity and LDL particle size; <2.0 suggests favorable large buoyant LDL.",
+      "note_zh": "反映胰岛素敏感性与 LDL 颗粒大小的灵敏指标；<2.0 通常提示代谢健康、小而密 LDL 较少。"
+    },
+    {
+      "id": "aip",
+      "name_en": "Atherogenic Index of Plasma (AIP)",
+      "name_zh": "血浆致动脉硬化指数 (AIP)",
+      "value": -0.28,
+      "unit": "log10",
+      "target_en": "< 0.11 (Low CV Risk)",
+      "target_zh": "< 0.11（低心血管风险）",
+      "status": "optimal",
+      "note_en": "Logarithmic TG/HDL ratio (mmol/L) correlated with vascular atherosclerosis risk.",
+      "note_zh": "以 mmol/L 计算的 TG/HDL 对数比值，与动脉粥样硬化风险高度相关。"
+    },
+    {
+      "id": "ldl_hdl_ratio",
+      "name_en": "LDL / HDL Ratio",
+      "name_zh": "LDL / HDL 比值",
+      "value": 2.05,
+      "unit": "ratio",
+      "target_en": "< 2.5 (Optimal)",
+      "target_zh": "< 2.5（理想）",
+      "status": "optimal",
+      "note_en": "Balances atherogenic LDL delivery against protective HDL reverse transport.",
+      "note_zh": "衡量致动脉硬化 LDL 与保护性 HDL 清除能力的平衡。"
+    },
+    {
+      "id": "mentzer_index",
+      "name_en": "Mentzer Index (MCV / RBC)",
+      "name_zh": "Mentzer 指数 (MCV / RBC)",
+      "value": 19.2,
+      "unit": "index",
+      "target_en": "> 13.0 (Normal)",
+      "target_zh": "> 13.0（正常）",
+      "status": "optimal",
+      "note_en": "Hematology screening ratio used alongside MCV to differentiate microcytic patterns.",
+      "note_zh": "血液学辅助筛查指数，结合 MCV 评估红细胞形态特征。"
+    }
+  ],
+  "trends": {
+    "chol_hdl_ratio": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 3.4,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "hdl_cholesterol": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 41.0,
+          "status": "borderline_low"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "hematocrit": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 43.4,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "hemoglobin": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 14.3,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "ldl_cholesterol": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 84.0,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "mch": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 30.1,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "mchc": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 32.9,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "mcv": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 91.4,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "mpv": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 11.1,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "non_hdl_cholesterol": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 98.0,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "platelets": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 226.0,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "rbc": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 4.75,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "rdw": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 13.3,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "total_cholesterol": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 139.0,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "triglycerides": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 49.0,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "vitamin_d_25_oh_total": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 23.0,
+          "status": "low"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    },
+    "wbc": {
+      "points": [
+        {
+          "date": "2026-12-08",
+          "value": 4.5,
+          "status": "normal"
+        }
+      ],
+      "delta": null,
+      "pct_change": null
+    }
+  },
+  "recommendations": [
+    {
+      "priority": 1,
+      "severity": "medium",
+      "category": "vitamin_d",
+      "title_en": "Replete Vitamin D Insufficiency (23.0 ng/mL)",
+      "title_zh": "优先纠正维生素 D 不足（当前 23.0 ng/mL）",
+      "summary_en": "Your 25-OH Vitamin D is below the 30 ng/mL optimal threshold (Quest insufficiency band: 20–29 ng/mL), very common during December winter draws.",
+      "summary_zh": "您的 25-羟维生素 D 低于 30 ng/mL 理想下限（处于 20–29 ng/mL 不足区间），这在 12 月冬季体检中非常常见。",
+      "actions_en": [
+        "Discuss daily Vitamin D3 (cholecalciferol, commonly 1,000–2,000 IU/day) with your primary care provider and take it with a meal containing healthy fats for optimal absorption.",
+        "Include dietary sources such as salmon, mackerel, sardines, egg yolks, UV-exposed mushrooms, or fortified dairy/plant milks.",
+        "Recheck 25-OH Vitamin D in 3–4 months to verify levels rise into the 30–60 ng/mL target window."
+      ],
+      "actions_zh": [
+        "与您的家庭医生确认每日维生素 D3（常见剂量 1,000–2,000 IU/天）补充方案，建议随含健康脂肪的正餐服用以提高吸收率。",
+        "日常饮食增加富含维生素 D 的食物：三文鱼、鲭鱼、沙丁鱼、蛋黄、紫外线照射蘑菇或强化乳制品/植物奶。",
+        "建议 3–4 个月后复查 25-OH 维生素 D，确认水平稳步回升至 30–60 ng/mL 理想区间。"
+      ]
+    },
+    {
+      "priority": 2,
+      "severity": "watch",
+      "category": "lipid",
+      "title_en": "Build Protective Margin on HDL-C (41.0 mg/dL)",
+      "title_zh": "关注并提升高密度脂蛋白 HDL-C（当前 41.0 mg/dL）",
+      "summary_en": "Your overall lipid panel is very healthy (LDL 84, Non-HDL 98, Triglycerides 49), but HDL-C sits just 1 mg/dL above the ≥40 mg/dL floor.",
+      "summary_zh": "您的整体血脂非常出色（LDL 84、非 HDL 98、甘油三酯仅 49），但 HDL-C 仅比 ≥40 mg/dL 下限高 1 mg/dL，处于边缘偏低水平。",
+      "actions_en": [
+        "Aim for ≥150 minutes/week of moderate aerobic training (Zone 2 cardio such as brisk running, cycling, or swimming) plus 2×/week resistance training—one of the most reliable natural ways to raise HDL.",
+        "Favor unsaturated and omega-3 fats (extra-virgin olive oil, avocados, walnuts, fatty fish) while minimizing refined sugars and trans fats.",
+        "Track HDL-C alongside Non-HDL and TG/HDL ratio at your next annual physical (target ≥50 mg/dL)."
+      ],
+      "actions_zh": [
+        "保持每周 ≥150 分钟中等强度有氧运动（如 Zone 2 慢跑、骑行、游泳）并搭配每周 2 次力量训练，这是自然提升 HDL 最可靠的方法之一。",
+        "饮食中优先选择单不饱和脂肪和 Omega-3（特级初榨橄榄油、牛油果、核桃、深海鱼），减少精制糖与反式脂肪。",
+        "下次年度体检继续追踪 HDL-C、非 HDL 及 TG/HDL 比值（争取提升至 ≥50 mg/dL）。"
+      ]
+    },
+    {
+      "priority": 3,
+      "severity": "positive",
+      "category": "strengths",
+      "title_en": "Maintain Strong Metabolic & Hematologic Baseline",
+      "title_zh": "保持优异的血常规与代谢血脂基础",
+      "summary_en": "16 of 17 metrics are within reference range. All 10 CBC markers are balanced, and your Triglycerides (49), LDL (84), and Non-HDL (98) reflect low cardiovascular and metabolic risk.",
+      "summary_zh": "全部 17 项指标中有 16 项在参考范围内：10 项血常规指标全面均衡，甘油三酯 (49)、LDL (84) 和非 HDL (98) 显示极佳的代谢与心血管基础。",
+      "actions_en": [
+        "Keep current dietary and metabolic habits that are keeping Triglycerides (49 mg/dL) and TG/HDL ratio (1.20) in the optimal range.",
+        "Follow up with your care team once they finalize their clinical review (reports are marked 'Not yet reviewed by care team')."
+      ],
+      "actions_zh": [
+        "继续保持目前有助于维持低甘油三酯（49 mg/dL）与优异 TG/HDL 比值（1.20）的健康饮食与生活习惯。",
+        "报告目前标记为“尚未经医疗团队审阅”，建议在家庭医生完成复核后沟通确认最终随访建议。"
+      ]
+    },
+    {
+      "priority": 4,
+      "severity": "info",
+      "category": "next_year",
+      "title_en": "Suggested Additions for Next Year's Annual Physical (2027)",
+      "title_zh": "明年（2027 年）年度体检可扩展项目建议",
+      "summary_en": "To build an even fuller longitudinal health baseline, consider requesting a few complementary standard panels alongside CBC, Lipids, and Vitamin D.",
+      "summary_zh": "为建立更全面的年度纵向健康档案，下次体检可考虑与医生沟通补充以下常见基础项目（本仪表盘已预置对应中英文解析模板）：",
+      "actions_en": [
+        "Comprehensive Metabolic Panel (CMP): screens fasting glucose, liver enzymes (ALT/AST), kidney function (creatinine/eGFR), and electrolytes.",
+        "Hemoglobin A1c (HbA1c): establishes a 3-month average glycemic baseline.",
+        "Thyroid Stimulating Hormone (TSH) & optional ApoB / Lp(a) once for lifetime cardiovascular risk baseline."
+      ],
+      "actions_zh": [
+        "综合代谢全套 (CMP)：筛查空腹血糖、肝功能酶 (ALT/AST)、肾功能（肌酐/eGFR）及电解质。",
+        "糖化血红蛋白 (HbA1c)：建立近 3 个月平均血糖基线。",
+        "促甲状腺激素 (TSH)，以及一生至少测一次的 ApoB / Lp(a) 深度心血管风险基线。"
+      ]
+    }
+  ]
+}

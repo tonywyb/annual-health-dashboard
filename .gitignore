@@ -1,0 +1,8 @@
+# Never commit raw medical PDFs or local caches to the public repository
+data/pdfs/
+*.pdf
+dist/
+__pycache__/
+*.pyc
+.env
+.DS_Store

@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Bilingual (EN / 中文) Annual Physical Health Record Dashboard with biomarker guides, visual reference gauges, multi-year trend analytics, and clinical suggestions." />
+  <title>Annual Health Record Dashboard · 年度体检健康仪表盘</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script>
+    // Inject clean semantic theme tokens ONLY when opened outside Antigravity (e.g., GitHub Pages / standalone browser).
+    (function initStandaloneTheme() {
+      const root = document.documentElement;
+      const existingBg = getComputedStyle(root).getPropertyValue("--background").trim();
+      window.__IS_STANDALONE__ = !existingBg;
+      const LIGHT_TOKENS = {
+        "--background": "#f6f8fa",
+        "--content": "#f1f5f9",
+        "--card": "#ffffff",
+        "--sidebar": "#f1f5f9",
+        "--border": "#dbe3ec",
+        "--card-border": "#dbe3ec",
+        "--foreground": "#0f172a",
+        "--muted-foreground": "#475569",
+        "--placeholder": "#64748b",
+        "--code-foreground": "#0f172a",
+        "--primary": "#0f766e",
+        "--primary-foreground": "#ffffff",
+        "--secondary": "#e2e8f0",
+        "--secondary-foreground": "#0f172a",
+        "--accent": "#f0fdfa",
+        "--link": "#0369a1",
+        "--success": "#15803d",
+        "--warning": "#b45309",
+        "--error": "#be123c",
+        "--chart-1": "#0f766e",
+        "--chart-2": "#0369a1",
+        "--chart-3": "#d97706",
+        "--chart-4": "#be123c",
+        "--chart-5": "#475569",
+        "--chart-6": "#0d9488"
+      };
+      const DARK_TOKENS = {
+        "--background": "#0b1117",
+        "--content": "#111923",
+        "--card": "#131c26",
+        "--sidebar": "#0f1720",
+        "--border": "#243140",
+        "--card-border": "#243140",
+        "--foreground": "#f1f5f9",
+        "--muted-foreground": "#94a3b8",
+        "--placeholder": "#64748b",
+        "--code-foreground": "#e2e8f0",
+        "--primary": "#2dd4bf",
+        "--primary-foreground": "#042f2e",
+        "--secondary": "#1e293b",
+        "--secondary-foreground": "#f1f5f9",
+        "--accent": "#132a2e",
+        "--link": "#38bdf8",
+        "--success": "#4ade80",
+        "--warning": "#fbbf24",
+        "--error": "#fb7185",
+        "--chart-1": "#2dd4bf",
+        "--chart-2": "#38bdf8",
+        "--chart-3": "#fbbf24",
+        "--chart-4": "#fb7185",
+        "--chart-5": "#94a3b8",
+        "--chart-6": "#34d399"
+      };
+      function applyTheme(mode) {
+        if (!window.__IS_STANDALONE__) return;
+        const tokens = mode === "dark" ? DARK_TOKENS : LIGHT_TOKENS;
+        for (const [k, v] of Object.entries(tokens)) root.style.setProperty(k, v);
+        root.classList.toggle("dark", mode === "dark");
+        root.classList.toggle("light", mode !== "dark");
+        window.__STANDALONE_THEME__ = mode;
+        try { localStorage.setItem("health_dashboard_theme_v1", mode); } catch {}
+      }
+      window.__SET_STANDALONE_THEME__ = function(mode) {
+        applyTheme(mode);
+        window.dispatchEvent(new Event("themechange"));
+      };
+      if (window.__IS_STANDALONE__) {
+        let saved = null;
+        try { saved = localStorage.getItem("health_dashboard_theme_v1"); } catch {}
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light"));
+      }
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+    .tab-strip::-webkit-scrollbar { height: 4px; }
+    .tab-strip::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+    .range-track { background: color-mix(in srgb, var(--muted-foreground) 18%, transparent); }
+    .range-normal { background: color-mix(in srgb, var(--success) 32%, transparent); }
+    .range-optimal { background: color-mix(in srgb, var(--success) 55%, transparent); }
+    .pill-success {
+      background: color-mix(in srgb, var(--success) 15%, transparent);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+    }
+    .pill-warning {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+    .pill-error {
+      background: color-mix(in srgb, var(--error) 15%, transparent);
+      color: var(--error);
+      border: 1px solid color-mix(in srgb, var(--error) 38%, transparent);
+    }
+    .pill-primary {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 34%, transparent);
+    }
+    .pill-muted {
+      background: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+      color: var(--muted-foreground);
+      border: 1px solid var(--border);
+    }
+    .surface-subtle {
+      background: color-mix(in srgb, var(--foreground) 3%, var(--card));
+    }
+    .tab-active {
+      color: var(--foreground);
+      border-bottom: 2px solid var(--primary);
+      font-weight: 600;
+    }
+    .tab-inactive {
+      color: var(--muted-foreground);
+      border-bottom: 2px solid transparent;
+    }
+    .tab-inactive:hover {
+      color: var(--foreground);
+    }
+    .lang-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .lang-inactive {
+      background: transparent;
+      color: var(--muted-foreground);
+    }
+    .lang-inactive:hover {
+      color: var(--foreground);
+    }
+    .focus-ring:focus {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased text-sm leading-relaxed">
+  <div id="app" class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 min-w-0">
+    <!-- Top Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="hdr-title" class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]"></h1>
+            <span id="demo-badge" class="hidden text-xs font-medium px-2 py-0.5 rounded-full pill-warning"></span>
+          </div>
+          <p id="hdr-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <!-- Controls: Exam Selector + Language Switcher + Standalone Theme Toggle -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+            <span id="lbl-exam-select"></span>
+            <select id="exam-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-medium focus-ring"></select>
+          </label>
+
+          <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs" role="group" aria-label="Language mode">
+            <button data-lang="both" class="lang-btn px-2.5 py-1 rounded-md transition-colors cursor-pointer">EN / 中文</button>
+            <button data-lang="en" class="lang-btn px-2.5 py-1 rounded-md transition-colors cursor-pointer">EN</button>
+            <button data-lang="zh" class="lang-btn px-2.5 py-1 rounded-md transition-colors cursor-pointer">中文</button>
+          </div>
+
+          <button id="theme-toggle-btn" class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--primary)] text-xs font-medium transition-colors cursor-pointer" aria-label="Toggle color theme"></button>
+        </div>
+      </div>
+
+      <!-- Patient Metadata Bar -->
+      <div id="patient-meta" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]"></div>
+
+      <!-- Navigation Tabs -->
+      <nav class="tab-strip flex items-center gap-1 sm:gap-2 overflow-x-auto whitespace-nowrap border-t border-[var(--border)] pt-2 -mb-4 sm:-mb-5" role="tablist">
+        <button data-tab="overview" class="nav-tab px-3 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer"></button>
+        <button data-tab="metrics" class="nav-tab px-3 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer"></button>
+        <button data-tab="trends" class="nav-tab px-3 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer"></button>
+        <button data-tab="insights" class="nav-tab px-3 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer"></button>
+        <button data-tab="extend" class="nav-tab px-3 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer"></button>
+      </nav>
+    </header>
+
+    <!-- Main View Container -->
+    <main id="main-content" class="min-w-0 space-y-5"></main>
+
+    <!-- Footer Disclaimer -->
+    <footer id="footer-note" class="text-xs text-[var(--muted-foreground)] border-t border-[var(--border)] pt-3 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"></footer>
+  </div>
+
+  <!-- Embedded Canonical Data (Generated by build_dashboard.py) -->
+  <script id="embedded-records" type="application/json">__HEALTH_RECORDS_JSON__</script>
+  <script id="embedded-knowledge" type="application/json">__BIOMARKER_KNOWLEDGE_JSON__</script>
+
+  <script>
+  (() => {
+    const STORAGE_KEY_EXAMS = "health_dashboard_user_exams_v1";
+    const STORAGE_KEY_CHECKLIST = "health_dashboard_visit_checklist_v1";
+    const STORAGE_KEY_LANG = "health_dashboard_lang_v1";
+
+    const baseRecords = JSON.parse(document.getElementById("embedded-records").textContent);
+    const knowledge = JSON.parse(document.getElementById("embedded-knowledge").textContent);
+
+    // Simulated 2027 Demo Exam (Strictly opt-in preview, never saved to real records)
+    const DEMO_2027_EXAM = {
+      exam_date: "2027-12-08",
+      exam_label: "2027 Simulated Follow-up (Demo)",
+      exam_label_zh: "2027 模拟复查预览（演示数据）",
+      result_date: "2027-12-09",
+      lab: "QUEST (Demo)",
+      ordering_provider: null,
+      pcp: null,
+      care_team_reviewed: true,
+      is_demo: true,
+      source_files: ["[Simulated 2027 Preview]"],
+      metrics: {
+        vitamin_d_25_oh_total: { id: "vitamin_d_25_oh_total", panel: "vitamin_d", value: 44, unit: "ng/mL", ref_low: 30, ref_high: 100, status: "normal", flag: null, source_file: "Demo Preview" },
+        total_cholesterol: { id: "total_cholesterol", panel: "lipid", value: 146, unit: "mg/dL", ref_low: null, ref_high: 200, status: "normal", flag: null, source_file: "Demo Preview" },
+        hdl_cholesterol: { id: "hdl_cholesterol", panel: "lipid", value: 52, unit: "mg/dL", ref_low: 40, ref_high: null, status: "normal", flag: null, source_file: "Demo Preview" },
+        triglycerides: { id: "triglycerides", panel: "lipid", value: 46, unit: "mg/dL", ref_low: null, ref_high: 150, status: "normal", flag: null, source_file: "Demo Preview" },
+        ldl_cholesterol: { id: "ldl_cholesterol", panel: "lipid", value: 82, unit: "mg/dL", ref_low: null, ref_high: 100, status: "normal", flag: null, source_file: "Demo Preview" },
+        chol_hdl_ratio: { id: "chol_hdl_ratio", panel: "lipid", value: 2.8, unit: "ratio", ref_low: null, ref_high: 5.0, status: "normal", flag: null, source_file: "Demo Preview" },
+        non_hdl_cholesterol: { id: "non_hdl_cholesterol", panel: "lipid", value: 94, unit: "mg/dL", ref_low: null, ref_high: 130, status: "normal", flag: null, source_file: "Demo Preview" },
+        wbc: { id: "wbc", panel: "cbc", value: 4.8, unit: "Thousand/uL", ref_low: 3.8, ref_high: 10.8, status: "normal", flag: null, source_file: "Demo Preview" },
+        rbc: { id: "rbc", panel: "cbc", value: 4.82, unit: "Million/uL", ref_low: 4.2, ref_high: 5.8, status: "normal", flag: null, source_file: "Demo Preview" },
+        hemoglobin: { id: "hemoglobin", panel: "cbc", value: 14.6, unit: "g/dL", ref_low: 13.2, ref_high: 17.1, status: "normal", flag: null, source_file: "Demo Preview" },
+        hematocrit: { id: "hematocrit", panel: "cbc", value: 44.1, unit: "%", ref_low: 39.4, ref_high: 51.1, status: "normal", flag: null, source_file: "Demo Preview" },
+        mcv: { id: "mcv", panel: "cbc", value: 91.5, unit: "fL", ref_low: 81.4, ref_high: 101.7, status: "normal", flag: null, source_file: "Demo Preview" },
+        mch: { id: "mch", panel: "cbc", value: 30.3, unit: "pg", ref_low: 27.0, ref_high: 33.0, status: "normal", flag: null, source_file: "Demo Preview" },
+        mchc: { id: "mchc", panel: "cbc", value: 33.1, unit: "g/dL", ref_low: 31.6, ref_high: 35.4, status: "normal", flag: null, source_file: "Demo Preview" },
+        rdw: { id: "rdw", panel: "cbc", value: 13.0, unit: "%", ref_low: 11.0, ref_high: 15.0, status: "normal", flag: null, source_file: "Demo Preview" },
+        platelets: { id: "platelets", panel: "cbc", value: 234, unit: "Thousand/uL", ref_low: 140, ref_high: 400, status: "normal", flag: null, source_file: "Demo Preview" },
+        mpv: { id: "mpv", panel: "cbc", value: 10.8, unit: "fL", ref_low: 7.5, ref_high: 12.5, status: "normal", flag: null, source_file: "Demo Preview" }
+      }
+    };
+
+    const state = {
+      lang: loadLocal(STORAGE_KEY_LANG, "both"),
+      tab: "overview",
+      selectedDate: null,
+      panelFilter: "all",
+      statusFilter: "all",
+      searchQuery: "",
+      expandedMetrics: new Set(["vitamin_d_25_oh_total", "hdl_cholesterol"]),
+      selectedTrendMetric: "vitamin_d_25_oh_total",
+      demoMode: false,
+      userExams: loadLocal(STORAGE_KEY_EXAMS, []),
+      checklist: loadLocal(STORAGE_KEY_CHECKLIST, {}),
+      importPreview: null,
+      toast: null
+    };
+
+    function loadLocal(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveLocal(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    // UI Copy dictionary
+    const UI = {
+      title: { en: "Annual Physical Health Dashboard", zh: "年度体检健康档案仪表盘" },
+      subtitle: { en: "Bilingual biomarker reference, longitudinal trend analytics & personalized clinical guidance", zh: "中英双语全项指标解读 · 跨年趋势分析 · 个性化健康建议" },
+      examSelect: { en: "Exam Date", zh: "体检日期" },
+      demoBadge: { en: "Demo 2027 Preview Active", zh: "已开启 2027 模拟演示" },
+      tabs: {
+        overview: { en: "Overview", zh: "健康总览" },
+        metrics: { en: "Metrics & Guide", zh: "全项指标详解" },
+        trends: { en: "Trends & Analytics", zh: "趋势分析" },
+        insights: { en: "Health Insights", zh: "专业建议" },
+        extend: { en: "Import / Extend", zh: "导入与扩展" }
+      },
+      statusLabels: {
+        normal: { en: "In Range", zh: "正常范围" },
+        low: { en: "Low (Out of Range)", zh: "偏低（超出范围）" },
+        high: { en: "High (Out of Range)", zh: "偏高（超出范围）" },
+        borderline_low: { en: "Borderline Low", zh: "边缘偏低（关注）" },
+        borderline_high: { en: "Borderline High", zh: "边缘偏高（关注）" }
+      }
+    };
+
+    function t(en, zh, sep = " · ") {
+      if (state.lang === "en") return en;
+      if (state.lang === "zh") return zh;
+      return `${en}${sep}${zh}`;
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getAllExams() {
+      const byDate = new Map();
+      for (const ex of (baseRecords.exams || [])) {
+        byDate.set(ex.exam_date, { ...ex, source_type: "embedded" });
+      }
+      for (const ex of state.userExams) {
+        byDate.set(ex.exam_date, { ...ex, source_type: "user" });
+      }
+      if (state.demoMode && !byDate.has(DEMO_2027_EXAM.exam_date)) {
+        byDate.set(DEMO_2027_EXAM.exam_date, { ...DEMO_2027_EXAM, source_type: "demo" });
+      }
+      return Array.from(byDate.values()).sort((a, b) => a.exam_date.localeCompare(b.exam_date));
+    }
+
+    function computeStatus(value, refLow, refHigh, direction = "range", explicitFlag = null) {
+      if (explicitFlag) {
+        const fl = String(explicitFlag).toLowerCase();
+        if (fl === "low" || fl === "l") return "low";
+        if (fl === "high" || fl === "h") return "high";
+      }
+      if (refLow != null && value < refLow) return "low";
+      if (refHigh != null && direction === "lower_better" && value >= refHigh) return "high";
+      if (refHigh != null && value > refHigh) return "high";
+      if (refLow != null && refHigh == null && value - refLow <= Math.max(2, refLow * 0.05)) return "borderline_low";
+      if (refLow == null && refHigh != null && refHigh - value <= Math.max(1, refHigh * 0.05)) return "borderline_high";
+      return "normal";
+    }
+
+    function getMetricMeta(metricId, rawMetric = {}) {
+      const kb = knowledge.metrics[metricId];
+      if (kb) return kb;
+      return {
+        panel: rawMetric.panel || "other",
+        name_en: rawMetric.raw_name || metricId.replace(/_/g, " "),
+        name_zh: rawMetric.name_zh || rawMetric.raw_name || metricId,
+        short_en: rawMetric.raw_name || metricId,
+        short_zh: rawMetric.raw_name || metricId,
+        unit: rawMetric.unit || "",
+        ref_low: rawMetric.ref_low ?? null,
+        ref_high: rawMetric.ref_high ?? null,
+        optimal_low: null,
+        optimal_high: null,
+        direction: "range",
+        what_it_is_en: "Custom imported biomarker from your uploaded health record.",
+        what_it_is_zh: "来自您自定义导入的健康检测指标。",
+        what_it_is_for_en: "Tracked longitudinally alongside your annual physical panels.",
+        what_it_is_for_zh: "纳入您的年度体检纵向趋势追踪。",
+        effect_low_en: "Discuss below-range values with your healthcare provider.",
+        effect_low_zh: "低于参考范围时建议咨询医生评估原因。",
+        effect_high_en: "Discuss above-range values with your healthcare provider.",
+        effect_high_zh: "高于参考范围时建议咨询医生评估原因。",
+        optimal_note_en: "You can enrich this metric's definition inside data/biomarker_knowledge.json.",
+        optimal_note_zh: "可在 data/biomarker_knowledge.json 中补充该指标的详细中英文说明。"
+      };
+    }
+
+    function computeDerivedIndices(metrics) {
+      const out = [];
+      const tg = metrics.triglycerides?.value;
+      const hdl = metrics.hdl_cholesterol?.value;
+      const ldl = metrics.ldl_cholesterol?.value;
+      const mcv = metrics.mcv?.value;
+      const rbc = metrics.rbc?.value;
+
+      if (tg != null && hdl) {
+        const r = +(tg / hdl).toFixed(2);
+        out.push({
+          id: "tg_hdl",
+          name_en: "TG / HDL-C Ratio",
+          name_zh: "甘油三酯 / HDL 比值",
+          value: r,
+          target_en: "< 2.0 Optimal",
+          target_zh: "< 2.0 理想",
+          status: r < 2.0 ? "normal" : (r < 3.0 ? "borderline_high" : "high"),
+          note_en: "Strong surrogate for insulin sensitivity and LDL particle quality.",
+          note_zh: "衡量胰岛素敏感性与 LDL 颗粒质量的灵敏替代指标。"
+        });
+        const aip = +(Math.log10((tg / 88.57) / (hdl / 38.67))).toFixed(2);
+        out.push({
+          id: "aip",
+          name_en: "Atherogenic Index (AIP)",
+          name_zh: "致动脉硬化指数 (AIP)",
+          value: aip,
+          target_en: "< 0.11 Low Risk",
+          target_zh: "< 0.11 低风险",
+          status: aip < 0.11 ? "normal" : (aip <= 0.21 ? "borderline_high" : "high"),
+          note_en: "log10(TG/HDL in mmol/L); negative values reflect very low cardiovascular risk.",
+          note_zh: "log10(TG/HDL 摩尔比)；负值代表极低的动脉硬化风险。"
+        });
+      }
+      if (ldl != null && hdl) {
+        const r = +(ldl / hdl).toFixed(2);
+        out.push({
+          id: "ldl_hdl",
+          name_en: "LDL / HDL Ratio",
+          name_zh: "LDL / HDL 比值",
+          value: r,
+          target_en: "< 2.5 Optimal",
+          target_zh: "< 2.5 理想",
+          status: r < 2.5 ? "normal" : (r < 3.5 ? "borderline_high" : "high"),
+          note_en: "Balance between atherogenic LDL delivery and protective HDL clearance.",
+          note_zh: "衡量致动脉硬化 LDL 与保护性 HDL 逆向转运的平衡。"
+        });
+      }
+      if (mcv != null && rbc) {
+        const m = +(mcv / rbc).toFixed(1);
+        out.push({
+          id: "mentzer",
+          name_en: "Mentzer Index (MCV/RBC)",
+          name_zh: "Mentzer 指数",
+          value: m,
+          target_en: "> 13.0 Normal",
+          target_zh: "> 13.0 正常",
+          status: m > 13.0 ? "normal" : "borderline_low",
+          note_en: "Hematology screening index confirming balanced normocytic red blood cells.",
+          note_zh: "血液学筛查指数，确认红细胞形态与体积处于正常平衡态。"
+        });
+      }
+      return out;
+    }
+
+    function computeDynamicInsights(exams, currentExam) {
+      const m = currentExam.metrics || {};
+      const recs = [];
+      const vitD = m.vitamin_d_25_oh_total;
+      const hdl = m.hdl_cholesterol;
+      const ldl = m.ldl_cholesterol;
+      const tg = m.triglycerides;
+      const hba1c = m.hba1c;
+      const gluc = m.glucose_fasting;
+
+      if (vitD && vitD.value < 30) {
+        recs.push({
+          priority: 1,
+          tone: "error",
+          badge_en: vitD.value < 20 ? "Priority · Deficient" : "Priority 1 · Out of Range",
+          badge_zh: vitD.value < 20 ? "优先 · 缺乏" : "优先级 1 · 超出范围",
+          title_en: `Replete Vitamin D Insufficiency (${vitD.value} ng/mL)`,
+          title_zh: `纠正维生素 D 不足（当前 ${vitD.value} ng/mL）`,
+          summary_en: "Your 25-OH Vitamin D is below the 30 ng/mL optimal floor (20–29 ng/mL insufficiency zone), very common in December winter blood draws.",
+          summary_zh: "您的 25-羟维生素 D 低于 30 ng/mL 理想下限（处于 20–29 ng/mL 不足区间），在 12 月冬季体检中非常普遍。",
+          actions_en: [
+            "Review daily Vitamin D3 (cholecalciferol, typically 1,000–2,000 IU/day) with your PCP and take it with a meal containing healthy fat for better absorption.",
+            "Add dietary Vitamin D: salmon, mackerel, sardines, egg yolks, UV-exposed mushrooms, or fortified dairy/plant milks.",
+            "Re-test 25-OH Vitamin D in 3–4 months to confirm it reaches the 30–60 ng/mL target zone."
+          ],
+          actions_zh: [
+            "与家庭医生确认每日维生素 D3（常见 1,000–2,000 IU/天）补充方案，随含健康脂肪的正餐服用以提升吸收率。",
+            "增加膳食来源：三文鱼、鲭鱼、沙丁鱼、蛋黄、紫外线蘑菇及强化奶制品/植物奶。",
+            "建议 3–4 个月后复查 25-OH 维生素 D，确认稳定回升至 30–60 ng/mL 目标区间。"
+          ]
+        });
+      } else if (vitD && vitD.value >= 30) {
+        recs.push({
+          priority: 1,
+          tone: "success",
+          badge_en: "Goal Met · Optimal",
+          badge_zh: "已达标 · 理想水平",
+          title_en: `Vitamin D Normalized (${vitD.value} ng/mL)`,
+          title_zh: `维生素 D 已恢复理想范围（${vitD.value} ng/mL）`,
+          summary_en: "Your 25-OH Vitamin D is now comfortably within the 30–100 ng/mL optimal window. Continue your maintenance dose and winter monitoring.",
+          summary_zh: "您的 25-羟维生素 D 已处于 30–100 ng/mL 理想区间，建议保持现有维持剂量并继续年度复查。",
+          actions_en: ["Maintain current Vitamin D3 routine and recheck annually during winter months."],
+          actions_zh: ["保持当前维生素 D3 维持习惯，并在每年冬季体检时常规复查。"]
+        });
+      }
+
+      if (hdl && hdl.value < 50) {
+        recs.push({
+          priority: 2,
+          tone: "warning",
+          badge_en: "Priority 2 · Borderline Watch",
+          badge_zh: "优先级 2 · 边缘关注",
+          title_en: `Strengthen Protective HDL-C Margin (${hdl.value} mg/dL)`,
+          title_zh: `提升保护性 HDL-C 安全裕度（当前 ${hdl.value} mg/dL）`,
+          summary_en: "Although LDL, Non-HDL, and Triglycerides are excellent, HDL-C sits close to the ≥40 mg/dL floor. Pushing toward ≥50–60 mg/dL improves reverse cholesterol transport.",
+          summary_zh: "尽管您的 LDL、非 HDL 和甘油三酯均非常优秀，但 HDL-C 紧贴 ≥40 mg/dL 下限。将其提升至 ≥50–60 mg/dL 可进一步增强心血管保护缓冲。",
+          actions_en: [
+            "Prioritize ≥150 min/week of moderate aerobic exercise (Zone 2 running, cycling, swimming) plus 2×/week strength training.",
+            "Emphasize monounsaturated & omega-3 fats (extra-virgin olive oil, avocado, walnuts, fatty fish) and limit refined carbs/trans fats.",
+            "Monitor HDL-C alongside Non-HDL and TG/HDL ratio at your next annual exam."
+          ],
+          actions_zh: [
+            "保持每周 ≥150 分钟中等强度有氧运动（Zone 2 慢跑、骑行、游泳）并搭配每周 2 次抗阻力量训练。",
+            "增加单不饱和脂肪与 Omega-3 摄入（特级初榨橄榄油、牛油果、核桃、深海鱼），控制精制碳水与反式脂肪。",
+            "明年体检继续同步追踪 HDL-C、非 HDL 及 TG/HDL 比值变化。"
+          ]
+        });
+      }
+
+      // Flag any newly out-of-range markers in future exams
+      for (const [id, metric] of Object.entries(m)) {
+        if (id === "vitamin_d_25_oh_total") continue;
+        if (metric.status === "high" || metric.status === "low") {
+          const kb = getMetricMeta(id, metric);
+          recs.push({
+            priority: 1,
+            tone: "error",
+            badge_en: "Out of Range Alert",
+            badge_zh: "异常指标提醒",
+            title_en: `${kb.name_en}: ${metric.value} ${metric.unit} (${metric.status.toUpperCase()})`,
+            title_zh: `${kb.name_zh}：${metric.value} ${metric.unit}（${metric.status === "low" ? "偏低" : "偏高"}）`,
+            summary_en: metric.status === "low" ? kb.effect_low_en : kb.effect_high_en,
+            summary_zh: metric.status === "low" ? kb.effect_low_zh : kb.effect_high_zh,
+            actions_en: ["Review this out-of-range result promptly with your primary care provider and verify if repeat testing is advised."],
+            actions_zh: ["建议尽快与家庭医生复核该项超出范围的结果，确认是否需要短期复查或进一步检查。"]
+          });
+        }
+      }
+
+      // Strengths card
+      const allMetrics = Object.values(m);
+      const inRangeCount = allMetrics.filter(x => x.status !== "low" && x.status !== "high").length;
+      recs.push({
+        priority: 3,
+        tone: "success",
+        badge_en: "Core Strengths",
+        badge_zh: "核心优势",
+        title_en: "Excellent Metabolic Lipid Profile & Balanced CBC",
+        title_zh: "优异的代谢血脂水平与均衡的血常规表现",
+        summary_en: `${inRangeCount} of ${allMetrics.length} metrics are within lab reference limits. ${tg ? `Triglycerides (${tg} mg/dL)` : "Lipids"}, ${ldl ? `LDL (${ldl} mg/dL)` : ""}, and all 10 CBC parameters demonstrate strong oxygen transport, immune calm, and low atherogenic burden.`,
+        summary_zh: `共 ${allMetrics.length} 项指标中有 ${inRangeCount} 项位于参考范围内。${tg ? `甘油三酯 (${tg} mg/dL)` : "血脂"}、${ldl ? `LDL (${ldl} mg/dL)` : ""} 以及全部 10 项血常规指标表明您的携氧能力、免疫状态和动脉负荷基础都非常健康。`,
+        actions_en: [
+          "Maintain your current dietary and metabolic routines keeping Triglycerides and Non-HDL cholesterol well below target limits.",
+          currentExam.care_team_reviewed === false
+            ? "Note: Your 2026-12-08 MyChart reports still show 'Not yet reviewed by care team'—watch for your PCP's sign-off message."
+            : "Continue annual preventive lab tracking to preserve multi-year visibility."
+        ],
+        actions_zh: [
+          "继续维持当前保持低甘油三酯与低非 HDL 胆固醇的健康生活与饮食节奏。",
+          currentExam.care_team_reviewed === false
+            ? "提示：2026-12-08 报告目前仍显示“尚未经医疗团队审阅”，请留意主治医生后续在 MyChart 的正式评语。"
+            : "坚持每年一次的常规体检归档，持续追踪长期健康轨迹。"
+        ]
+      });
+
+      // Next-year additions if CMP / HbA1c / TSH not yet present
+      if (!gluc || !hba1c || !m.tsh) {
+        recs.push({
+          priority: 4,
+          tone: "primary",
+          badge_en: "Next Physical Planning",
+          badge_zh: "下次体检规划",
+          title_en: "Recommended Panels to Consider Adding Next Year",
+          title_zh: "明年体检可考虑补充的基础项目",
+          summary_en: "This dashboard already includes bilingual definitions for metabolic and thyroid panels so any new reports integrate automatically.",
+          summary_zh: "本仪表盘已预置代谢与甲状腺指标的中英文知识库，明年上传新报告后即可无缝接入并生成趋势。",
+          actions_en: [
+            "Comprehensive Metabolic Panel (CMP): fasting glucose, liver enzymes (ALT/AST), kidney function (creatinine/eGFR), and electrolytes.",
+            "Hemoglobin A1c (HbA1c): establishes a 3-month average blood sugar baseline.",
+            "TSH (Thyroid) & optional one-time ApoB / Lp(a) for precision cardiovascular risk stratification."
+          ],
+          actions_zh: [
+            "综合代谢全套 (CMP)：评估空腹血糖、肝功能酶 (ALT/AST)、肾功能（肌酐/eGFR）及电解质。",
+            "糖化血红蛋白 (HbA1c)：建立 3 个月平均血糖基线。",
+            "促甲状腺激素 (TSH)，以及可考虑一生测一次的 ApoB / Lp(a) 精准心血管基线。"
+          ]
+        });
+      }
+
+      return recs.sort((a, b) => a.priority - b.priority);
+    }
+
+    function formatRefRange(metric, kb) {
+      const low = metric.ref_low ?? kb.ref_low;
+      const high = metric.ref_high ?? kb.ref_high;
+      const unit = metric.unit || kb.unit || "";
+      if (low != null && high != null) return `${low} – ${high} ${unit}`.trim();
+      if (low != null) return `≥ ${low} ${unit}`.trim();
+      if (high != null) return `< ${high} ${unit}`.trim();
+      return metric.ref_text || "—";
+    }
+
+    function pillClass(status) {
+      if (status === "low" || status === "high") return "pill-error";
+      if (status === "borderline_low" || status === "borderline_high") return "pill-warning";
+      return "pill-success";
+    }
+
+    function statusText(status) {
+      const s = UI.statusLabels[status] || UI.statusLabels.normal;
+      return t(s.en, s.zh, " · ");
+    }
+
+    function renderRangeBarSVG(metric, kb, prevValue = null) {
+      const val = metric.value;
+      const low = metric.ref_low ?? kb.ref_low;
+      const high = metric.ref_high ?? kb.ref_high;
+      let minAxis, maxAxis, normStart, normEnd;
+
+      if (low != null && high != null) {
+        const span = high - low;
+        minAxis = Math.max(0, low - span * 0.32);
+        maxAxis = high + span * 0.32;
+        if (val < minAxis) minAxis = Math.max(0, val - span * 0.15);
+        if (val > maxAxis) maxAxis = val + span * 0.15;
+        normStart = low;
+        normEnd = high;
+      } else if (high != null) {
+        minAxis = 0;
+        maxAxis = Math.max(high * 1.35, val * 1.18);
+        normStart = 0;
+        normEnd = high;
+      } else if (low != null) {
+        minAxis = 0;
+        maxAxis = Math.max(low * 2.2, val * 1.35);
+        normStart = low;
+        normEnd = maxAxis;
+      } else {
+        return "";
+      }
+
+      const toPct = (x) => Math.max(2, Math.min(98, ((x - minAxis) / (maxAxis - minAxis)) * 100));
+      const nLeft = toPct(normStart);
+      const nWidth = Math.max(2, toPct(normEnd) - nLeft);
+      const vPos = toPct(val);
+      const pPos = prevValue != null ? toPct(prevValue) : null;
+
+      let markerColor = "var(--success)";
+      if (metric.status === "low" || metric.status === "high") markerColor = "var(--error)";
+      else if (metric.status === "borderline_low" || metric.status === "borderline_high") markerColor = "var(--warning)";
+
+      const lowLabel = low != null ? `${low}` : "0";
+      const highLabel = high != null ? `${high}` : `${Math.round(maxAxis)}+`;
+      const lowPos = low != null ? toPct(low) : 2;
+      const highPos = high != null ? toPct(high) : 96;
+
+      return `
+        <div class="w-full pt-2 pb-1">
+          <svg viewBox="0 0 360 44" class="w-full h-11 overflow-visible" role="img" aria-label="Reference range gauge">
+            <rect x="6" y="14" width="348" height="8" rx="4" fill="var(--border)" opacity="0.55" />
+            <rect x="${6 + (nLeft / 100) * 348}" y="14" width="${(nWidth / 100) * 348}" height="8" rx="4" fill="var(--success)" opacity="0.38" />
+            ${low != null ? `<line x1="${6 + (lowPos / 100) * 348}" y1="11" x2="${6 + (lowPos / 100) * 348}" y2="25" stroke="var(--muted-foreground)" stroke-width="1.2" opacity="0.7" />` : ""}
+            ${high != null ? `<line x1="${6 + (highPos / 100) * 348}" y1="11" x2="${6 + (highPos / 100) * 348}" y2="25" stroke="var(--muted-foreground)" stroke-width="1.2" opacity="0.7" />` : ""}
+            ${pPos != null ? `<circle cx="${6 + (pPos / 100) * 348}" cy="18" r="4.5" fill="var(--background)" stroke="var(--muted-foreground)" stroke-width="2" />` : ""}
+            <circle cx="${6 + (vPos / 100) * 348}" cy="18" r="6.5" fill="${markerColor}" stroke="var(--card)" stroke-width="2" />
+            ${low != null ? `<text x="${6 + (lowPos / 100) * 348}" y="40" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${esc(lowLabel)}</text>` : ""}
+            ${high != null ? `<text x="${6 + (highPos / 100) * 348}" y="40" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${esc(highLabel)}</text>` : ""}
+          </svg>
+        </div>
+      `;
+    }
+
+    function renderBilingualBlock(enText, zhText) {
+      if (state.lang === "en") return `<p class="text-[var(--foreground)] text-xs sm:text-sm leading-relaxed">${esc(enText)}</p>`;
+      if (state.lang === "zh") return `<p class="text-[var(--foreground)] text-xs sm:text-sm leading-relaxed">${esc(zhText)}</p>`;
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-4">
+          <p class="text-[var(--foreground)] text-xs sm:text-sm leading-relaxed">${esc(enText)}</p>
+          <p class="text-[var(--foreground)] text-xs sm:text-sm leading-relaxed md:border-l md:border-[var(--border)] md:pl-4">${esc(zhText)}</p>
+        </div>
+      `;
+    }
+
+    function deltaBadge(metricId, currentVal, prevVal, direction) {
+      if (prevVal == null) return "";
+      const diff = +(currentVal - prevVal).toFixed(2);
+      if (Math.abs(diff) < 0.001) {
+        return `<span class="text-xs px-2 py-0.5 rounded-full pill-muted font-mono tabular-nums">0%</span>`;
+      }
+      const pct = prevVal !== 0 ? +(((currentVal - prevVal) / prevVal) * 100).toFixed(1) : 0;
+      const sign = diff > 0 ? "+" : "";
+      let cls = "pill-muted";
+      if (direction === "higher_better") cls = diff > 0 ? "pill-success" : "pill-warning";
+      else if (direction === "lower_better") cls = diff < 0 ? "pill-success" : "pill-warning";
+      return `<span class="text-xs px-2 py-0.5 rounded-full ${cls} font-mono tabular-nums">${sign}${diff} (${sign}${pct}%)</span>`;
+    }
+
+    function renderHeader(exams, currentExam) {
+      document.getElementById("hdr-title").textContent = t(UI.title.en, UI.title.zh, " · ");
+      document.getElementById("hdr-subtitle").textContent = t(UI.subtitle.en, UI.subtitle.zh, " — ");
+      document.getElementById("lbl-exam-select").textContent = t(UI.examSelect.en, UI.examSelect.zh, " / ");
+
+      const demoBadge = document.getElementById("demo-badge");
+      if (state.demoMode) {
+        demoBadge.classList.remove("hidden");
+        demoBadge.textContent = t(UI.demoBadge.en, UI.demoBadge.zh);
+      } else {
+        demoBadge.classList.add("hidden");
+      }
+
+      // Exam selector
+      const sel = document.getElementById("exam-select");
+      sel.innerHTML = exams.map(ex => {
+        const label = ex.is_demo
+          ? t(ex.exam_label, ex.exam_label_zh)
+          : `${ex.exam_date}${ex.source_type === "user" ? " ★" : ""}`;
+        return `<option value="${esc(ex.exam_date)}" ${ex.exam_date === currentExam.exam_date ? "selected" : ""}>${esc(label)}</option>`;
+      }).join("");
+
+      // Language buttons
+      document.querySelectorAll(".lang-btn").forEach(btn => {
+        const active = btn.dataset.lang === state.lang;
+        btn.className = `lang-btn px-2.5 py-1 rounded-md transition-colors cursor-pointer ${active ? "lang-active font-medium" : "lang-inactive"}`;
+      });
+
+      // Standalone theme toggle button (visible only outside Antigravity)
+      const themeBtn = document.getElementById("theme-toggle-btn");
+      if (themeBtn && window.__IS_STANDALONE__) {
+        themeBtn.classList.remove("hidden");
+        const isDark = window.__STANDALONE_THEME__ === "dark";
+        themeBtn.textContent = isDark ? t("Light", "浅色", " / ") : t("Dark", "深色", " / ");
+      }
+
+      // Patient metadata bar (omits redacted PII fields cleanly)
+      const pat = baseRecords.patient || {};
+      const dobAge = pat.dob ? calcAge(pat.dob, currentExam.exam_date) : null;
+      const reviewTag = currentExam.care_team_reviewed === false
+        ? `<span class="px-2 py-0.5 rounded-full pill-warning">${esc(t("Pending Care Team Review", "待医疗团队复核"))}</span>`
+        : `<span class="px-2 py-0.5 rounded-full pill-success">${esc(t("Final Report", "最终报告"))}</span>`;
+      const piiTag = baseRecords.pii_redacted
+        ? `<span class="px-2 py-0.5 rounded-full pill-muted">${esc(t("PII Redacted", "已隐藏个人身份信息"))}</span>`
+        : "";
+      const pcpVal = currentExam.pcp || pat.pcp || "";
+
+      document.getElementById("patient-meta").innerHTML = `
+        ${pat.name ? `<span><strong class="text-[var(--foreground)] font-medium">${esc(t("Patient", "姓名", "/"))}:</strong> ${esc(pat.name)}${dobAge != null ? ` (${dobAge} ${t("y/o", "岁", "")})` : ""}</span>` : ""}
+        <span><strong class="text-[var(--foreground)] font-medium">${esc(t("Collected", "采样日期", "/"))}:</strong> ${esc(currentExam.exam_date)}</span>
+        <span><strong class="text-[var(--foreground)] font-medium">${esc(t("Lab", "检验机构", "/"))}:</strong> ${esc(currentExam.lab || "QUEST")}</span>
+        ${pcpVal ? `<span><strong class="text-[var(--foreground)] font-medium">${esc(t("PCP", "主治医生", "/"))}:</strong> ${esc(pcpVal)}</span>` : ""}
+        <span><strong class="text-[var(--foreground)] font-medium">${esc(t("Panels", "报告数", "/"))}:</strong> ${(currentExam.source_files || []).length}</span>
+        ${reviewTag}
+        ${piiTag}
+      `;
+
+      // Nav tabs
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        const tabKey = btn.dataset.tab;
+        btn.textContent = t(UI.tabs[tabKey].en, UI.tabs[tabKey].zh, " ");
+        btn.className = `nav-tab px-3 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer ${state.tab === tabKey ? "tab-active" : "tab-inactive"}`;
+      });
+
+      // Footer
+      document.getElementById("footer-note").innerHTML = `
+        <span>${esc(t("Informational health dashboard based on MyChart / Quest Diagnostics lab PDFs. Not a substitute for medical advice.", "本仪表盘基于 MyChart / Quest 体检报告生成，仅供个人健康管理参考，不替代专业医疗诊断。"))}</span>
+        <span class="font-mono">${esc(t(`Stored Exams: ${exams.length}`, `已载入体检次数: ${exams.length}`, " · "))}</span>
+      `;
+    }
+
+    function calcAge(dobStr, refDateStr) {
+      const dob = new Date(dobStr);
+      const ref = new Date(refDateStr);
+      if (isNaN(dob) || isNaN(ref)) return null;
+      let age = ref.getFullYear() - dob.getFullYear();
+      const m = ref.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && ref.getDate() < dob.getDate())) age--;
+      return age;
+    }
+
+    // ==================== TAB 1: OVERVIEW ====================
+    function renderOverview(exams, currentExam, prevExam) {
+      const metrics = Object.values(currentExam.metrics || {});
+      const total = metrics.length;
+      const outOfRange = metrics.filter(m => m.status === "low" || m.status === "high");
+      const borderline = metrics.filter(m => m.status === "borderline_low" || m.status === "borderline_high");
+      const inRange = total - outOfRange.length;
+      const pct = total ? Math.round((inRange / total) * 100) : 0;
+
+      // Group panels
+      const panelOrder = ["vitamin_d", "lipid", "cbc", "metabolic", "thyroid", "other"];
+      const panelBuckets = {};
+      for (const m of metrics) {
+        const p = m.panel || "other";
+        if (!panelBuckets[p]) panelBuckets[p] = [];
+        panelBuckets[p].push(m);
+      }
+
+      const derived = computeDerivedIndices(currentExam.metrics || {});
+      const focusMetrics = [...outOfRange, ...borderline];
+
+      return `
+        ${state.toast ? `<div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl px-4 py-3 text-xs flex items-center justify-between"><span>${esc(state.toast)}</span><button id="dismiss-toast" class="text-[var(--primary)] font-medium cursor-pointer ml-3">${esc(t("Dismiss", "关闭"))}</button></div>` : ""}
+
+        <!-- KPI Summary Row -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)]">${esc(t("Within Reference Range", "正常指标比例"))}</div>
+            <div class="text-2xl font-semibold tabular-nums text-[var(--success)]">${inRange} / ${total}</div>
+            <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${pct}% ${esc(t("in lab range", "处于参考范围"))}</div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)]">${esc(t("Out of Range", "超出参考范围"))}</div>
+            <div class="text-2xl font-semibold tabular-nums ${outOfRange.length ? "text-[var(--error)]" : "text-[var(--success)]"}">${outOfRange.length}</div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">${outOfRange.length ? esc(outOfRange.map(m => getMetricMeta(m.id, m).short_en).join(", ")) : esc(t("All clear", "全部正常"))}</div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)]">${esc(t("Borderline Watch", "边缘关注项"))}</div>
+            <div class="text-2xl font-semibold tabular-nums ${borderline.length ? "text-[var(--warning)]" : "text-[var(--success)]"}">${borderline.length}</div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">${borderline.length ? esc(borderline.map(m => getMetricMeta(m.id, m).short_en).join(", ")) : esc(t("No watch items", "无边缘项"))}</div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)]">${esc(t("Longitudinal Timeline", "纵向档案周期"))}</div>
+            <div class="text-2xl font-semibold tabular-nums text-[var(--foreground)]">${exams.length}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${exams.length > 1 ? esc(`${exams[0].exam_date} → ${exams[exams.length - 1].exam_date}`) : esc(t("Baseline established", "已建立年度基线"))}</div>
+          </div>
+        </section>
+
+        <!-- Attention / Spotlight Cards -->
+        ${focusMetrics.length ? `
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("Key Findings Requiring Attention", "重点关注指标"))}</h2>
+              <button data-jump-tab="insights" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">${esc(t("View Action Plan →", "查看行动建议 →"))}</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${focusMetrics.map(m => {
+                const kb = getMetricMeta(m.id, m);
+                const prevVal = prevExam?.metrics?.[m.id]?.value ?? null;
+                return `
+                  <div class="surface-subtle border border-[var(--border)] rounded-xl p-4 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-semibold text-[var(--foreground)] text-sm">${esc(t(kb.name_en, kb.name_zh))}</div>
+                        <div class="text-xs text-[var(--muted-foreground)]">${esc(t("Ref:", "参考:", " "))} ${esc(formatRefRange(m, kb))}</div>
+                      </div>
+                      <span class="text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${pillClass(m.status)}">${esc(statusText(m.status))}</span>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                      <span class="text-2xl font-semibold tabular-nums text-[var(--foreground)]">${esc(m.value)}</span>
+                      <span class="text-xs text-[var(--muted-foreground)]">${esc(m.unit || kb.unit)}</span>
+                      ${deltaBadge(m.id, m.value, prevVal, kb.direction)}
+                    </div>
+                    ${renderRangeBarSVG(m, kb, prevVal)}
+                    <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(t(kb.optimal_note_en, kb.optimal_note_zh, " "))}</p>
+                    <button data-inspect-metric="${esc(m.id)}" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">${esc(t("Read full explanation →", "查看详细医学解读 →"))}</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </section>
+        ` : `
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--success)]">${esc(t("All Biomarkers Within Optimal Targets", "全部体检指标均在理想范围"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${esc(t("Every measured biomarker in this exam meets lab reference and protective margin targets.", "本次体检所有实测指标均符合参考范围与保护裕度要求。"))}</p>
+            </div>
+          </section>
+        `}
+
+        <!-- Panel Breakdown Cards -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("Exam Panels Overview", "分项报告总览"))}</h2>
+            <button data-jump-tab="metrics" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">${esc(t("Explore all metrics →", "查看全部指标详解 →"))}</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            ${panelOrder.filter(p => panelBuckets[p]?.length).map(p => {
+              const pInfo = knowledge.panels[p] || { en: p, zh: p, description_en: "", description_zh: "" };
+              const list = panelBuckets[p];
+              const ok = list.filter(x => x.status !== "low" && x.status !== "high").length;
+              const hasIssue = ok < list.length;
+              const hasWatch = list.some(x => x.status === "borderline_low" || x.status === "borderline_high");
+              const badgeCls = hasIssue ? "pill-error" : (hasWatch ? "pill-warning" : "pill-success");
+              return `
+                <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between gap-3">
+                  <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="font-semibold text-sm text-[var(--foreground)]">${esc(t(pInfo.en, pInfo.zh))}</h3>
+                      <span class="text-xs px-2 py-0.5 rounded-full font-mono tabular-nums ${badgeCls}">${ok}/${list.length}</span>
+                    </div>
+                    <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(t(pInfo.description_en, pInfo.description_zh, " "))}</p>
+                    <div class="pt-1 space-y-1">
+                      ${list.slice(0, 4).map(m => {
+                        const kb = getMetricMeta(m.id, m);
+                        return `
+                          <div class="flex items-center justify-between text-xs py-0.5 border-b border-[var(--border)] last:border-b-0">
+                            <span class="text-[var(--muted-foreground)] truncate pr-2">${esc(t(kb.short_en, kb.short_zh, " / "))}</span>
+                            <span class="font-mono tabular-nums font-medium ${m.status === "low" || m.status === "high" ? "text-[var(--error)]" : (m.status.startsWith("borderline") ? "text-[var(--warning)]" : "text-[var(--foreground)]")}">${esc(m.value)} ${esc(m.unit || kb.unit)}</span>
+                          </div>
+                        `;
+                      }).join("")}
+                      ${list.length > 4 ? `<div class="text-xs text-[var(--muted-foreground)] pt-0.5">+ ${list.length - 4} ${esc(t("more metrics", "项更多指标"))}</div>` : ""}
+                    </div>
+                  </div>
+                  <button data-filter-panel="${esc(p)}" class="w-full text-center text-xs font-medium py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] transition-colors cursor-pointer">
+                    ${esc(t("Open Panel Guide", "查看本组指标详解"))}
+                  </button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </section>
+
+        <!-- Derived Clinical Ratios -->
+        ${derived.length ? `
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+            <div class="space-y-0.5">
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("Derived Clinical Analytics", "衍生临床深度指数"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Automatically computed from your raw lab values to assess insulin sensitivity, atherogenic balance, and red cell patterns.", "根据化验原始数值自动计算的临床比值，用于评估胰岛素敏感性、动脉硬化风险与造血形态。"))}</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${derived.map(d => `
+                <div class="surface-subtle border border-[var(--border)] rounded-xl p-3.5 space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="text-xs font-medium text-[var(--foreground)]">${esc(t(d.name_en, d.name_zh))}</span>
+                    <span class="text-xs px-1.5 py-0.5 rounded-full whitespace-nowrap ${pillClass(d.status)}">${esc(t(d.target_en, d.target_zh))}</span>
+                  </div>
+                  <div class="text-xl font-semibold tabular-nums font-mono text-[var(--foreground)]">${esc(d.value)}</div>
+                  <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(t(d.note_en, d.note_zh, " "))}</p>
+                </div>
+              `).join("")}
+            </div>
+          </section>
+        ` : ""}
+      `;
+    }
+
+    // ==================== TAB 2: METRICS & BILINGUAL GUIDE ====================
+    function renderMetrics(exams, currentExam, prevExam) {
+      const allMetrics = Object.values(currentExam.metrics || {});
+      const panelOrder = ["vitamin_d", "lipid", "cbc", "metabolic", "thyroid", "other"];
+      const availablePanels = panelOrder.filter(p => allMetrics.some(m => (m.panel || "other") === p));
+
+      // Sort: out-of-range first, then borderline, then panel order
+      const severityRank = { low: 0, high: 0, borderline_low: 1, borderline_high: 1, normal: 2 };
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = allMetrics
+        .filter(m => {
+          if (state.panelFilter !== "all" && (m.panel || "other") !== state.panelFilter) return false;
+          if (state.statusFilter === "attention" && m.status === "normal") return false;
+          if (state.statusFilter === "normal" && m.status !== "normal") return false;
+          if (q) {
+            const kb = getMetricMeta(m.id, m);
+            const hay = `${m.id} ${m.raw_name || ""} ${kb.name_en} ${kb.name_zh} ${kb.short_en} ${kb.short_zh} ${m.source_file || ""}`.toLowerCase();
+            return hay.includes(q);
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const pa = panelOrder.indexOf(a.panel || "other");
+          const pb = panelOrder.indexOf(b.panel || "other");
+          if (state.panelFilter === "all" && severityRank[a.status] !== severityRank[b.status]) {
+            return severityRank[a.status] - severityRank[b.status];
+          }
+          return pa - pb;
+        });
+
+      return `
+        <!-- Filter Toolbar -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 justify-between">
+            <input id="metric-search" type="search" value="${esc(state.searchQuery)}"
+              placeholder="${esc(t("Search metric (e.g., Vitamin D, HDL, MCV, 血红蛋白)...", "搜索指标（如 Vitamin D、HDL、MCV、血红蛋白）..."))}"
+              class="w-full sm:max-w-sm bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-xs focus-ring" />
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="status-filter" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring">
+                <option value="all" ${state.statusFilter === "all" ? "selected" : ""}>${esc(t("All Statuses", "全部状态"))}</option>
+                <option value="attention" ${state.statusFilter === "attention" ? "selected" : ""}>${esc(t("Out of Range & Watch", "异常与关注项"))}</option>
+                <option value="normal" ${state.statusFilter === "normal" ? "selected" : ""}>${esc(t("Normal Only", "仅正常项"))}</option>
+              </select>
+              <button id="expand-all-btn" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Expand All", "全部展开"))}</button>
+              <button id="collapse-all-btn" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Collapse All", "全部收起"))}</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5 text-xs">
+            <button data-set-panel="all" class="px-3 py-1 rounded-full border transition-colors cursor-pointer ${state.panelFilter === "all" ? "lang-active border-transparent" : "border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}">
+              ${esc(t(`All (${allMetrics.length})`, `全部 (${allMetrics.length})`))}
+            </button>
+            ${availablePanels.map(p => {
+              const pInfo = knowledge.panels[p] || { en: p, zh: p };
+              const cnt = allMetrics.filter(m => (m.panel || "other") === p).length;
+              const active = state.panelFilter === p;
+              return `
+                <button data-set-panel="${esc(p)}" class="px-3 py-1 rounded-full border transition-colors cursor-pointer ${active ? "lang-active border-transparent" : "border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}">
+                  ${esc(t(pInfo.en, pInfo.zh))} (${cnt})
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </section>
+
+        <!-- Metric Guide List -->
+        <section class="space-y-3">
+          ${filtered.length === 0 ? `
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center text-xs text-[var(--muted-foreground)]">
+              ${esc(t("No metrics match your current filter.", "当前筛选条件下没有匹配的指标。"))}
+            </div>
+          ` : filtered.map(m => {
+            const kb = getMetricMeta(m.id, m);
+            const isOpen = state.expandedMetrics.has(m.id);
+            const prevVal = prevExam?.metrics?.[m.id]?.value ?? null;
+            const pInfo = knowledge.panels[m.panel || "other"] || { en: m.panel, zh: m.panel };
+            return `
+              <article id="card-${esc(m.id)}" class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+                <button data-toggle-metric="${esc(m.id)}" class="w-full text-left p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--content)] transition-colors cursor-pointer">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-sm sm:text-base text-[var(--foreground)]">${esc(t(kb.name_en, kb.name_zh))}</span>
+                      <span class="text-xs px-2 py-0.5 rounded-full pill-muted">${esc(t(pInfo.en, pInfo.zh))}</span>
+                      <span class="text-xs font-medium px-2 py-0.5 rounded-full ${pillClass(m.status)}">${esc(statusText(m.status))}</span>
+                    </div>
+                    <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                      <span>${esc(t("Reference:", "参考范围:", " "))} <span class="font-mono">${esc(formatRefRange(m, kb))}</span></span>
+                      ${m.source_file ? `<span>${esc(t("File:", "来源文件:", " "))} ${esc(m.source_file)}</span>` : ""}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <div class="flex items-baseline gap-1.5">
+                      <span class="text-xl sm:text-2xl font-semibold tabular-nums font-mono text-[var(--foreground)]">${esc(m.value)}</span>
+                      <span class="text-xs text-[var(--muted-foreground)]">${esc(m.unit || kb.unit)}</span>
+                      ${deltaBadge(m.id, m.value, prevVal, kb.direction)}
+                    </div>
+                    <span class="text-xs text-[var(--muted-foreground)] font-medium px-2 py-1 rounded-md border border-[var(--border)]">
+                      ${isOpen ? esc(t("Hide", "收起")) : esc(t("Guide", "解读"))}
+                    </span>
+                  </div>
+                </button>
+
+                ${isOpen ? `
+                  <div class="px-4 sm:px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                      <div class="md:col-span-2">${renderRangeBarSVG(m, kb, prevVal)}</div>
+                      <div class="surface-subtle border border-[var(--border)] rounded-lg p-3 text-xs space-y-1">
+                        <div class="font-semibold text-[var(--foreground)]">${esc(t("Optimal Target Context", "个人参考提示"))}</div>
+                        <p class="text-[var(--muted-foreground)] leading-relaxed">${esc(t(kb.optimal_note_en, kb.optimal_note_zh, " "))}</p>
+                      </div>
+                    </div>
+
+                    <div class="space-y-3">
+                      <div class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]">${esc(t("1. What It Is", "1. 指标含义"))}</div>
+                        ${renderBilingualBlock(kb.what_it_is_en, kb.what_it_is_zh)}
+                      </div>
+
+                      <div class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]">${esc(t("2. What It Is For", "2. 生理与临床作用"))}</div>
+                        ${renderBilingualBlock(kb.what_it_is_for_en, kb.what_it_is_for_zh)}
+                      </div>
+
+                      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+                          <div class="text-xs font-semibold uppercase tracking-wide text-[var(--warning)]">${esc(t("3A. Effect If Too Low", "3A. 偏低的影响与常见原因"))}</div>
+                          ${renderBilingualBlock(kb.effect_low_en, kb.effect_low_zh)}
+                        </div>
+                        <div class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+                          <div class="text-xs font-semibold uppercase tracking-wide text-[var(--error)]">${esc(t("3B. Effect If Too High", "3B. 偏高的影响与常见原因"))}</div>
+                          ${renderBilingualBlock(kb.effect_high_en, kb.effect_high_zh)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                      <button data-view-trend="${esc(m.id)}" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">${esc(t("Open Trend Chart for this Metric →", "查看该指标跨年趋势图 →"))}</button>
+                    </div>
+                  </div>
+                ` : ""}
+              </article>
+            `;
+          }).join("")}
+        </section>
+      `;
+    }
+
+    // ==================== TAB 3: TRENDS & ANALYTICS ====================
+    function renderTrendSVG(metricId, exams) {
+      const kb = getMetricMeta(metricId);
+      const pts = [];
+      for (const ex of exams) {
+        const m = ex.metrics?.[metricId];
+        if (m) pts.push({ date: ex.exam_date, value: m.value, status: m.status, isDemo: !!ex.is_demo, ref_low: m.ref_low, ref_high: m.ref_high, unit: m.unit });
+      }
+      if (!pts.length) {
+        return `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">${esc(t("No data points recorded for this metric.", "该指标暂无记录数据。"))}</div>`;
+      }
+
+      const refLow = pts[pts.length - 1].ref_low ?? kb.ref_low;
+      const refHigh = pts[pts.length - 1].ref_high ?? kb.ref_high;
+      const vals = pts.map(p => p.value);
+      let yMin = Math.min(...vals, refLow ?? Infinity);
+      let yMax = Math.max(...vals, refHigh ?? -Infinity);
+      if (!isFinite(yMin)) yMin = Math.min(...vals);
+      if (!isFinite(yMax)) yMax = Math.max(...vals);
+      const pad = Math.max((yMax - yMin) * 0.25, yMax * 0.15, 1);
+      yMin = Math.max(0, yMin - pad);
+      yMax = yMax + pad;
+
+      const W = 680, H = 260, mL = 56, mR = 32, mT = 24, mB = 42;
+      const plotW = W - mL - mR;
+      const plotH = H - mT - mB;
+      const toX = (i) => pts.length === 1 ? mL + plotW / 2 : mL + (i / (pts.length - 1)) * plotW;
+      const toY = (v) => mT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+      // Normal reference band
+      let bandSVG = "";
+      if (refLow != null || refHigh != null) {
+        const bTop = toY(refHigh != null ? Math.min(refHigh, yMax) : yMax);
+        const bBot = toY(refLow != null ? Math.max(refLow, yMin) : yMin);
+        bandSVG = `<rect x="${mL}" y="${bTop}" width="${plotW}" height="${Math.max(2, bBot - bTop)}" fill="var(--success)" opacity="0.14" />`;
+        if (refLow != null && refLow >= yMin && refLow <= yMax) {
+          const yL = toY(refLow);
+          bandSVG += `<line x1="${mL}" y1="${yL}" x2="${W - mR}" y2="${yL}" stroke="var(--success)" stroke-dasharray="4 4" stroke-width="1" opacity="0.65" />`;
+        }
+        if (refHigh != null && refHigh >= yMin && refHigh <= yMax) {
+          const yH = toY(refHigh);
+          bandSVG += `<line x1="${mL}" y1="${yH}" x2="${W - mR}" y2="${yH}" stroke="var(--success)" stroke-dasharray="4 4" stroke-width="1" opacity="0.65" />`;
+        }
+      }
+
+      // Y-axis ticks (4 steps)
+      let gridSVG = "";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMin + (i / 4) * (yMax - yMin);
+        const y = toY(v);
+        const lbl = v >= 100 ? Math.round(v) : +v.toFixed(1);
+        gridSVG += `
+          <line x1="${mL}" y1="${y}" x2="${W - mR}" y2="${y}" stroke="var(--border)" stroke-width="1" opacity="0.7" />
+          <text x="${mL - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${lbl}</text>
+        `;
+      }
+
+      // Polyline
+      const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(i).toFixed(1)} ${toY(p.value).toFixed(1)}`).join(" ");
+
+      const pointsSVG = pts.map((p, i) => {
+        const cx = toX(i);
+        const cy = toY(p.value);
+        const fill = (p.status === "low" || p.status === "high") ? "var(--error)" : (p.status.startsWith("borderline") ? "var(--warning)" : "var(--chart-1)");
+        return `
+          <circle cx="${cx}" cy="${cy}" r="6" fill="${fill}" stroke="var(--card)" stroke-width="2" />
+          <text x="${cx}" y="${cy - 12}" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600" font-family="ui-monospace, monospace">${p.value}${p.isDemo ? "*" : ""}</text>
+          <text x="${cx}" y="${H - 14}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${esc(p.date)}</text>
+        `;
+      }).join("");
+
+      return `
+        <div class="w-full overflow-x-auto">
+          <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[460px] h-auto" role="img" aria-label="Biomarker trend chart">
+            ${gridSVG}
+            ${bandSVG}
+            ${pts.length > 1 ? `<path d="${pathD}" fill="none" stroke="var(--chart-1)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" ${pts.some(p => p.isDemo) ? 'stroke-dasharray="6 4"' : ""} />` : ""}
+            ${pointsSVG}
+          </svg>
+        </div>
+      `;
+    }
+
+    function renderTrends(exams, currentExam, prevExam) {
+      const allMetricIds = Array.from(new Set(exams.flatMap(ex => Object.keys(ex.metrics || {}))));
+      if (!allMetricIds.includes(state.selectedTrendMetric) && allMetricIds.length) {
+        state.selectedTrendMetric = allMetricIds[0];
+      }
+      const selKb = getMetricMeta(state.selectedTrendMetric);
+
+      return `
+        <!-- Demo / Multi-year Banner -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("Multi-Year Trend Engine", "跨年趋势分析引擎"))}</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              ${exams.length >= 2
+                ? esc(t(`Comparing ${exams.length} exam dates (${exams[0].exam_date} → ${exams[exams.length - 1].exam_date}). Shaded green bands indicate lab reference ranges.`, `正在对比 ${exams.length} 次体检记录（${exams[0].exam_date} → ${exams[exams.length - 1].exam_date}）。浅绿色带为实验室正常参考区间。`))
+                : esc(t("You currently have 1 baseline exam (2026-12-08). Toggle the simulated 2027 preview to test multi-year trend charts & deltas, or import next year's data in the Import tab.", "当前共有 1 次基线体检记录（2026-12-08）。您可以开启 2027 模拟复查预览以体验跨年折线图与同比分析，或在“导入与扩展”中录入新数据。"))}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="toggle-demo-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${state.demoMode ? "pill-warning" : "border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)]"}">
+              ${state.demoMode ? esc(t("Disable 2027 Demo", "关闭 2027 演示")) : esc(t("Preview 2027 Trend (Demo)", "预览 2027 趋势（演示）"))}
+            </button>
+            <button data-jump-tab="extend" class="px-3 py-1.5 rounded-lg text-xs font-medium lang-active cursor-pointer">
+              ${esc(t("+ Add New Exam", "+ 添加新体检"))}
+            </button>
+          </div>
+        </section>
+
+        <!-- Interactive SVG Chart Card -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-semibold text-sm sm:text-base text-[var(--foreground)]">${esc(t(selKb.name_en, selKb.name_zh))}</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Shaded band = reference range · Dotted line when simulated demo data is active", "浅色阴影 = 正常参考范围 · 虚线表示含模拟演示数据"))}</p>
+            </div>
+            <select id="trend-metric-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-xs font-medium focus-ring">
+              ${allMetricIds.map(id => {
+                const kb = getMetricMeta(id);
+                return `<option value="${esc(id)}" ${id === state.selectedTrendMetric ? "selected" : ""}>${esc(t(kb.name_en, kb.name_zh))}</option>`;
+              }).join("")}
+            </select>
+          </div>
+
+          ${renderTrendSVG(state.selectedTrendMetric, exams)}
+        </section>
+
+        <!-- Year-over-Year Comparison Table -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+          <h3 class="font-semibold text-sm sm:text-base text-[var(--foreground)]">${esc(t("Longitudinal Biomarker Matrix", "全项指标纵向对比表"))}</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <th class="py-2.5 pr-3 font-medium">${esc(t("Metric", "指标"))}</th>
+                  <th class="py-2.5 px-3 font-medium">${esc(t("Reference", "参考范围"))}</th>
+                  ${exams.map(ex => `<th class="py-2.5 px-3 font-medium font-mono whitespace-nowrap">${esc(ex.exam_date)}${ex.is_demo ? " *" : ""}</th>`).join("")}
+                  ${exams.length >= 2 ? `<th class="py-2.5 pl-3 font-medium whitespace-nowrap">${esc(t("Latest Change", "最近变化"))}</th>` : ""}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                ${allMetricIds.map(id => {
+                  const kb = getMetricMeta(id);
+                  const latestM = currentExam.metrics?.[id];
+                  const prevM = prevExam?.metrics?.[id];
+                  return `
+                    <tr class="hover:bg-[var(--content)] cursor-pointer" data-select-trend="${esc(id)}">
+                      <td class="py-2.5 pr-3 font-medium text-[var(--foreground)]">${esc(t(kb.short_en, kb.short_zh))}</td>
+                      <td class="py-2.5 px-3 font-mono text-[var(--muted-foreground)] whitespace-nowrap">${esc(latestM ? formatRefRange(latestM, kb) : formatRefRange({}, kb))}</td>
+                      ${exams.map(ex => {
+                        const cell = ex.metrics?.[id];
+                        if (!cell) return `<td class="py-2.5 px-3 text-[var(--muted-foreground)]">—</td>`;
+                        const color = (cell.status === "low" || cell.status === "high") ? "text-[var(--error)] font-semibold" : (cell.status.startsWith("borderline") ? "text-[var(--warning)] font-semibold" : "text-[var(--foreground)]");
+                        return `<td class="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap ${color}">${esc(cell.value)} <span class="text-[var(--muted-foreground)] font-normal">${esc(cell.unit || kb.unit)}</span></td>`;
+                      }).join("")}
+                      ${exams.length >= 2 ? `<td class="py-2.5 pl-3 whitespace-nowrap">${latestM && prevM ? deltaBadge(id, latestM.value, prevM.value, kb.direction) : "—"}</td>` : ""}
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    // ==================== TAB 4: HEALTH INSIGHTS & ACTION PLAN ====================
+    function renderInsights(exams, currentExam) {
+      const recs = computeDynamicInsights(exams, currentExam);
+      const toneMap = {
+        error: "pill-error",
+        warning: "pill-warning",
+        success: "pill-success",
+        primary: "pill-primary"
+      };
+
+      const visitQuestions = [
+        {
+          id: "q_vitd_dose",
+          en: "Confirm optimal Vitamin D3 dosage (e.g., 1,000–2,000 IU/day vs short-term repletion) for 23 ng/mL and schedule a 3–4 month recheck.",
+          zh: "针对维生素 D 23 ng/mL，与医生确认最适合的每日 D3 补充剂量（如 1,000–2,000 IU/天或短期强化），并预约 3–4 个月后复查。"
+        },
+        {
+          id: "q_hdl_goal",
+          en: "Review borderline HDL-C (41 mg/dL) in the context of optimal LDL (84), Non-HDL (98), and TG (49), and confirm lifestyle target (≥50 mg/dL).",
+          zh: "结合优异的 LDL (84)、非 HDL (98) 与甘油三酯 (49)，与医生讨论边缘偏低的 HDL-C (41 mg/dL) 及生活方式提升目标（≥50 mg/dL）。"
+        },
+        {
+          id: "q_care_review",
+          en: "Confirm care team final sign-off on the Dec 08, 2026 lab panels (currently marked pending review in MyChart).",
+          zh: "确认家庭医生团队对 2026-12-08 体检报告的最终审阅意见（MyChart 目前仍显示待复核）。"
+        },
+        {
+          id: "q_next_panels",
+          en: "Ask about adding CMP (fasting glucose, liver, kidney), HbA1c, and TSH at the next annual physical.",
+          zh: "询问下次年度体检是否一并安排综合代谢全套 (CMP)、糖化血红蛋白 (HbA1c) 与甲状腺 TSH。"
+        }
+      ];
+
+      return `
+        <section class="space-y-3.5">
+          ${recs.map(r => `
+            <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t(r.title_en, r.title_zh))}</h2>
+                <span class="text-xs font-medium px-2.5 py-0.5 rounded-full ${toneMap[r.tone] || "pill-muted"}">${esc(t(r.badge_en, r.badge_zh))}</span>
+              </div>
+              ${renderBilingualBlock(r.summary_en, r.summary_zh)}
+              <div class="pt-1 space-y-2">
+                ${r.actions_en.map((actEn, idx) => `
+                  <div class="surface-subtle border border-[var(--border)] rounded-lg p-3 flex items-start gap-2.5">
+                    <span class="font-mono text-xs font-semibold text-[var(--primary)] mt-0.5">0${idx + 1}</span>
+                    <div class="min-w-0 flex-1">${renderBilingualBlock(actEn, r.actions_zh[idx] || "")}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </article>
+          `).join("")}
+        </section>
+
+        <!-- Interactive Doctor Visit Checklist -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+          <div class="space-y-0.5">
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("PCP Follow-up Discussion Checklist", "主治医生复诊沟通清单"))}</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Check off items as you discuss them with your primary care provider (saved automatically in your browser).", "与您的家庭医生沟通时可逐项勾选（自动保存在本地浏览器）。"))}</p>
+          </div>
+          <div class="space-y-2">
+            ${visitQuestions.map(q => {
+              const checked = !!state.checklist[q.id];
+              return `
+                <label class="surface-subtle border border-[var(--border)] rounded-lg p-3 flex items-start gap-3 cursor-pointer">
+                  <input type="checkbox" data-check-id="${esc(q.id)}" ${checked ? "checked" : ""} class="mt-1 accent-[var(--primary)] cursor-pointer" />
+                  <span class="min-w-0 flex-1 ${checked ? "line-through opacity-60" : ""}">${renderBilingualBlock(q.en, q.zh)}</span>
+                </label>
+              `;
+            }).join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    // ==================== TAB 5: IMPORT / EXTEND ====================
+    function renderExtend(exams) {
+      const formMetrics = [
+        "vitamin_d_25_oh_total",
+        "total_cholesterol", "hdl_cholesterol", "triglycerides", "ldl_cholesterol", "chol_hdl_ratio", "non_hdl_cholesterol",
+        "wbc", "rbc", "hemoglobin", "hematocrit", "mcv", "mch", "mchc", "rdw", "platelets", "mpv",
+        "glucose_fasting", "hba1c", "tsh"
+      ];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Method 1: Upload JSON / CSV or Paste MyChart Text -->
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3.5">
+            <div class="space-y-1">
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("1. Import File or Paste MyChart Text", "1. 导入文件或粘贴 MyChart 报告文本"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Upload a JSON backup, CSV spreadsheet, or paste copied text from a new MyChart lab PDF to automatically parse and merge next year's exam.", "上传 JSON 备份、CSV 表格，或直接粘贴明年 MyChart 体检报告文本，自动解析并合并进趋势库。"))}</p>
+            </div>
+
+            <div class="surface-subtle border border-dashed border-[var(--border)] rounded-xl p-4 space-y-2.5">
+              <label class="block text-xs font-medium text-[var(--foreground)]">${esc(t("Upload .json, .csv, or .txt file", "选择 .json / .csv / .txt 文件"))}</label>
+              <input id="file-import-input" type="file" accept=".json,.csv,.txt" class="block w-full text-xs text-[var(--muted-foreground)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--card)] file:text-[var(--foreground)] file:text-xs file:font-medium cursor-pointer" />
+            </div>
+
+            <div class="space-y-2">
+              <label for="paste-mychart" class="block text-xs font-medium text-[var(--foreground)]">${esc(t("Or paste MyChart PDF text directly:", "或直接粘贴 MyChart 报告文本："))}</label>
+              <textarea id="paste-mychart" rows="5" placeholder="${esc(t("Collected on Dec 08, 2027\nVitamin D, 25-OH, Total\nNormal range: 30 - 100 ng/mL\n45", "Collected on Dec 08, 2027\nVitamin D, 25-OH, Total\nNormal range: 30 - 100 ng/mL\n45"))}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg p-2.5 text-xs font-mono focus-ring"></textarea>
+              <button id="parse-paste-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-medium lang-active cursor-pointer">${esc(t("Parse & Merge Pasted Report", "解析并合并粘贴报告"))}</button>
+            </div>
+          </section>
+
+          <!-- Method 2: Backup, Export & Automated Python Sync -->
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+            <div class="space-y-1">
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("2. Export Data & Automated PDF Pipeline", "2. 导出数据与自动化 PDF 流水线"))}</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Keep your health history portable and version-controlled across years.", "随时导出标准 JSON/CSV 档案，或使用项目内置 Python 流水线自动解析新 PDF 并重新发布。"))}</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button id="export-json-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Export JSON Backup", "导出 JSON 备份"))}</button>
+              <button id="export-csv-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer">${esc(t("Export CSV Table", "导出 CSV 表格"))}</button>
+            </div>
+
+            <div class="surface-subtle border border-[var(--border)] rounded-lg p-3.5 space-y-2 text-xs">
+              <div class="font-semibold text-[var(--foreground)]">${esc(t("Automated Next-Year Workflow (Python + GitHub Pages)", "明年自动化更新流程（Python + GitHub Pages）"))}</div>
+              <ol class="list-decimal list-inside space-y-1 text-[var(--muted-foreground)]">
+                <li>${esc(t("Place new MyChart PDFs in data/pdfs/ (git-ignored) or sync from Google Drive.", "将明年新 MyChart PDF 放入本地 data/pdfs/（已配置 git 忽略）或从 Google Drive 同步。"))}</li>
+                <li>${esc(t("Run one command in the repository root and push to main:", "在仓库根目录运行一条更新命令并推送至 main："))}</li>
+              </ol>
+              <pre class="bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 font-mono text-xs text-[var(--code-foreground)] overflow-x-auto">python3 scripts/update_all.py --no-sync</pre>
+            </div>
+
+            <!-- Stored Exams Management -->
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-[var(--foreground)]">${esc(t("Loaded Exams", "当前已载入的体检记录"))}</div>
+              <div class="space-y-1.5">
+                ${exams.map(ex => `
+                  <div class="surface-subtle border border-[var(--border)] rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span class="font-mono font-medium text-[var(--foreground)]">${esc(ex.exam_date)}</span>
+                      <span class="text-[var(--muted-foreground)] ml-2">${Object.keys(ex.metrics || {}).length} ${esc(t("metrics", "项指标"))}</span>
+                      <span class="ml-2 px-1.5 py-0.5 rounded-full ${ex.source_type === "user" ? "pill-primary" : (ex.is_demo ? "pill-warning" : "pill-muted")}">${esc(ex.source_type)}</span>
+                    </div>
+                    ${ex.source_type === "user" ? `<button data-delete-exam="${esc(ex.exam_date)}" class="text-[var(--error)] hover:underline cursor-pointer">${esc(t("Remove", "删除"))}</button>` : ""}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Method 3: Guided Manual Entry Form -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="space-y-1">
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">${esc(t("3. Quick Guided Exam Entry (Including Future CMP / HbA1c / TSH)", "3. 手动录入新年度体检（含预置血糖/甲状腺扩展项）"))}</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">${esc(t("Enter any subset of metrics for a new exam date—leave blank any panel not tested. Reference ranges, status flags, ratios, and trends update automatically.", "输入新体检日期及任意已测指标（未测项目留空即可），系统将自动计算参考范围、异常标记、衍生比值与趋势图。"))}</p>
+          </div>
+
+          <form id="manual-exam-form" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="space-y-1 text-xs">
+                <span class="font-medium text-[var(--foreground)]">${esc(t("Collection Date *", "体检日期 *"))}</span>
+                <input type="date" id="new-exam-date" value="2027-12-08" required class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring" />
+              </label>
+              <label class="space-y-1 text-xs">
+                <span class="font-medium text-[var(--foreground)]">${esc(t("Resulting Lab", "检验机构"))}</span>
+                <input type="text" id="new-exam-lab" value="QUEST" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring" />
+              </label>
+              <label class="space-y-1 text-xs">
+                <span class="font-medium text-[var(--foreground)]">${esc(t("PCP / Provider", "主治医生"))}</span>
+                <input type="text" id="new-exam-pcp" value="${esc(baseRecords.patient?.pcp || "")}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs focus-ring" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              ${formMetrics.map(id => {
+                const kb = getMetricMeta(id);
+                return `
+                  <label class="surface-subtle border border-[var(--border)] rounded-lg p-2.5 space-y-1 text-xs">
+                    <span class="block font-medium text-[var(--foreground)] truncate" title="${esc(t(kb.name_en, kb.name_zh))}">${esc(t(kb.short_en, kb.short_zh))}</span>
+                    <div class="flex items-center gap-1.5">
+                      <input type="number" step="any" data-metric-input="${esc(id)}" placeholder="${esc(formatRefRange({}, kb))}" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs font-mono focus-ring" />
+                      <span class="text-[var(--muted-foreground)] shrink-0">${esc(kb.unit)}</span>
+                    </div>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="submit" class="px-4 py-2 rounded-lg text-xs font-medium lang-active cursor-pointer">${esc(t("Save & Merge Exam Into Dashboard", "保存并合并至仪表盘"))}</button>
+              <button type="reset" class="px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">${esc(t("Clear Form", "清空表单"))}</button>
+            </div>
+          </form>
+        </section>
+      `;
+    }
+
+    // ==================== IN-BROWSER PARSERS & IMPORTERS ====================
+    function buildAliasMap() {
+      const map = new Map();
+      for (const [id, info] of Object.entries(knowledge.metrics)) {
+        map.set(norm(id), id);
+        map.set(norm(info.name_en), id);
+        for (const a of (info.aliases || [])) map.set(norm(a), id);
+      }
+      return map;
+    }
+
+    function norm(s) {
+      return String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    }
+
+    function parseMyChartTextInBrowser(rawText) {
+      const aliasMap = buildAliasMap();
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let examDate = new Date().toISOString().slice(0, 10);
+
+      for (const line of lines) {
+        const mIso = line.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
+        if (mIso) { examDate = `${mIso[1]}-${mIso[2]}-${mIso[3]}`; break; }
+        const mText = line.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})/i);
+        if (mText) {
+          const parsed = new Date(`${mText[1]} ${mText[2]}, ${mText[3]}`);
+          if (!isNaN(parsed)) { examDate = parsed.toISOString().slice(0, 10); break; }
+        }
+      }
+
+      const metrics = {};
+      for (let i = 0; i < lines.length; i++) {
+        const id = aliasMap.get(norm(lines[i]));
+        if (!id) continue;
+        const kb = getMetricMeta(id);
+        // Look ahead up to 35 lines (stopping at the next metric or page footer) to handle long clinical notes
+        let foundVal = null;
+        let explicitFlag = null;
+        const rawWindow = lines.slice(i + 1, i + 36);
+        const windowLines = [];
+        for (let j = 0; j < rawWindow.length; j++) {
+          const wl = rawWindow[j];
+          if (j > 0 && aliasMap.has(norm(wl))) break;
+          if (wl === "My Premise Health - Test Details" || wl.startsWith("https://www.mypremisehealth.com/")) break;
+          windowLines.push(wl);
+        }
+        const valIdx = windowLines.findIndex(l => l.toLowerCase() === "value");
+        if (valIdx !== -1 && windowLines[valIdx + 1] && /^[+-]?\d+(\.\d+)?$/.test(windowLines[valIdx + 1])) {
+          foundVal = parseFloat(windowLines[valIdx + 1]);
+          if (windowLines[valIdx + 2] && /^(low|high)$/i.test(windowLines[valIdx + 2])) explicitFlag = windowLines[valIdx + 2];
+        } else {
+          const nums = [];
+          for (let j = 0; j < windowLines.length; j++) {
+            if (/^[+-]?\d+(\.\d+)?$/.test(windowLines[j])) nums.push({ idx: j, val: parseFloat(windowLines[j]) });
+          }
+          if (nums.length) {
+            const last = nums[nums.length - 1];
+            foundVal = last.val;
+            if (windowLines[last.idx + 1] && /^(low|high)$/i.test(windowLines[last.idx + 1])) explicitFlag = windowLines[last.idx + 1];
+          }
+        }
+        if (foundVal != null) {
+          metrics[id] = {
+            id,
+            raw_name: lines[i],
+            panel: kb.panel,
+            value: foundVal,
+            unit: kb.unit,
+            ref_low: kb.ref_low,
+            ref_high: kb.ref_high,
+            flag: explicitFlag,
+            status: computeStatus(foundVal, kb.ref_low, kb.ref_high, kb.direction, explicitFlag),
+            source_file: "Pasted MyChart Report"
+          };
+        }
+      }
+      return { examDate, metrics };
+    }
+
+    function upsertUserExam(newExam) {
+      const idx = state.userExams.findIndex(e => e.exam_date === newExam.exam_date);
+      if (idx >= 0) {
+        state.userExams[idx] = {
+          ...state.userExams[idx],
+          ...newExam,
+          metrics: { ...state.userExams[idx].metrics, ...newExam.metrics }
+        };
+      } else {
+        state.userExams.push(newExam);
+      }
+      saveLocal(STORAGE_KEY_EXAMS, state.userExams);
+      state.selectedDate = newExam.exam_date;
+      state.toast = t(
+        `Saved ${Object.keys(newExam.metrics).length} metrics for ${newExam.exam_date}. Trends & insights updated!`,
+        `已保存 ${newExam.exam_date} 的 ${Object.keys(newExam.metrics).length} 项指标，趋势与建议已实时更新！`
+      );
+      state.tab = "overview";
+      render();
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== MAIN RENDER & EVENT BINDING ====================
+    function render() {
+      const exams = getAllExams();
+      if (!state.selectedDate || !exams.some(e => e.exam_date === state.selectedDate)) {
+        state.selectedDate = exams[exams.length - 1]?.exam_date;
+      }
+      const curIdx = exams.findIndex(e => e.exam_date === state.selectedDate);
+      const currentExam = exams[curIdx] || exams[0];
+      const prevExam = curIdx > 0 ? exams[curIdx - 1] : null;
+
+      renderHeader(exams, currentExam);
+
+      const main = document.getElementById("main-content");
+      if (state.tab === "overview") main.innerHTML = renderOverview(exams, currentExam, prevExam);
+      else if (state.tab === "metrics") main.innerHTML = renderMetrics(exams, currentExam, prevExam);
+      else if (state.tab === "trends") main.innerHTML = renderTrends(exams, currentExam, prevExam);
+      else if (state.tab === "insights") main.innerHTML = renderInsights(exams, currentExam);
+      else if (state.tab === "extend") main.innerHTML = renderExtend(exams);
+
+      bindDynamicEvents(exams);
+    }
+
+    function bindDynamicEvents(exams) {
+      const dismiss = document.getElementById("dismiss-toast");
+      if (dismiss) dismiss.onclick = () => { state.toast = null; render(); };
+
+      document.querySelectorAll("[data-jump-tab]").forEach(el => {
+        el.onclick = () => { state.tab = el.dataset.jumpTab; render(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+      });
+
+      document.querySelectorAll("[data-filter-panel]").forEach(el => {
+        el.onclick = () => {
+          state.panelFilter = el.dataset.filterPanel;
+          state.statusFilter = "all";
+          state.tab = "metrics";
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+      });
+
+      document.querySelectorAll("[data-inspect-metric]").forEach(el => {
+        el.onclick = () => {
+          const id = el.dataset.inspectMetric;
+          state.expandedMetrics.add(id);
+          state.panelFilter = "all";
+          state.statusFilter = "all";
+          state.searchQuery = "";
+          state.tab = "metrics";
+          render();
+          setTimeout(() => document.getElementById(`card-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+        };
+      });
+
+      document.querySelectorAll("[data-toggle-metric]").forEach(el => {
+        el.onclick = () => {
+          const id = el.dataset.toggleMetric;
+          if (state.expandedMetrics.has(id)) state.expandedMetrics.delete(id);
+          else state.expandedMetrics.add(id);
+          render();
+        };
+      });
+
+      document.querySelectorAll("[data-set-panel]").forEach(el => {
+        el.onclick = () => { state.panelFilter = el.dataset.setPanel; render(); };
+      });
+
+      document.querySelectorAll("[data-view-trend]").forEach(el => {
+        el.onclick = () => {
+          state.selectedTrendMetric = el.dataset.viewTrend;
+          state.tab = "trends";
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+      });
+
+      const search = document.getElementById("metric-search");
+      if (search) {
+        search.oninput = (e) => {
+          const pos = e.target.selectionStart;
+          state.searchQuery = e.target.value;
+          render();
+          const newInput = document.getElementById("metric-search");
+          if (newInput) { newInput.focus(); newInput.setSelectionRange(pos, pos); }
+        };
+      }
+
+      const statusSel = document.getElementById("status-filter");
+      if (statusSel) statusSel.onchange = (e) => { state.statusFilter = e.target.value; render(); };
+
+      const expAll = document.getElementById("expand-all-btn");
+      if (expAll) expAll.onclick = () => {
+        const cur = exams.find(e => e.exam_date === state.selectedDate);
+        Object.keys(cur?.metrics || {}).forEach(id => state.expandedMetrics.add(id));
+        render();
+      };
+      const colAll = document.getElementById("collapse-all-btn");
+      if (colAll) colAll.onclick = () => { state.expandedMetrics.clear(); render(); };
+
+      // Trends events
+      const demoBtn = document.getElementById("toggle-demo-btn");
+      if (demoBtn) demoBtn.onclick = () => {
+        state.demoMode = !state.demoMode;
+        if (state.demoMode) state.selectedDate = DEMO_2027_EXAM.exam_date;
+        else state.selectedDate = null;
+        render();
+      };
+
+      const trendSel = document.getElementById("trend-metric-select");
+      if (trendSel) trendSel.onchange = (e) => { state.selectedTrendMetric = e.target.value; render(); };
+
+      document.querySelectorAll("[data-select-trend]").forEach(row => {
+        row.onclick = () => { state.selectedTrendMetric = row.dataset.selectTrend; render(); };
+      });
+
+      // Checklist events
+      document.querySelectorAll("[data-check-id]").forEach(cb => {
+        cb.onchange = (e) => {
+          state.checklist[cb.dataset.checkId] = e.target.checked;
+          saveLocal(STORAGE_KEY_CHECKLIST, state.checklist);
+          render();
+        };
+      });
+
+      // Extend tab events
+      const pasteBtn = document.getElementById("parse-paste-btn");
+      if (pasteBtn) pasteBtn.onclick = () => {
+        const txt = document.getElementById("paste-mychart")?.value || "";
+        const parsed = parseMyChartTextInBrowser(txt);
+        const count = Object.keys(parsed.metrics).length;
+        if (!count) {
+          alert(t("Could not find recognized metrics in pasted text. Try entering values in the guided form below.", "未能在粘贴文本中识别出已知指标，建议改用下方手动录入表单。"));
+          return;
+        }
+        upsertUserExam({
+          exam_date: parsed.examDate,
+          exam_label: `Imported Exam (${parsed.examDate})`,
+          exam_label_zh: `导入体检 (${parsed.examDate})`,
+          lab: "MyChart Import",
+          pcp: baseRecords.patient?.pcp || "",
+          care_team_reviewed: true,
+          source_files: ["Pasted MyChart Text"],
+          metrics: parsed.metrics
+        });
+      };
+
+      const fileInput = document.getElementById("file-import-input");
+      if (fileInput) fileInput.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const content = String(reader.result || "");
+          try {
+            if (file.name.endsWith(".json")) {
+              const obj = JSON.parse(content);
+              const incomingExams = Array.isArray(obj.exams) ? obj.exams : (obj.exam_date ? [obj] : []);
+              if (!incomingExams.length) throw new Error("No exams array or exam_date found");
+              for (const ex of incomingExams) upsertUserExam(ex);
+            } else if (file.name.endsWith(".csv")) {
+              const aliasMap = buildAliasMap();
+              const rows = content.split(/\r?\n/).map(r => r.trim()).filter(Boolean);
+              const header = rows[0].split(",").map(h => h.trim().toLowerCase());
+              const dIdx = header.findIndex(h => h.includes("date"));
+              const mIdx = header.findIndex(h => h.includes("metric") || h.includes("id") || h.includes("name"));
+              const vIdx = header.findIndex(h => h.includes("value"));
+              const byDate = {};
+              for (const row of rows.slice(1)) {
+                const cols = row.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+                const dt = cols[dIdx] || new Date().toISOString().slice(0, 10);
+                const id = aliasMap.get(norm(cols[mIdx] || "")) || norm(cols[mIdx] || "").replace(/\s+/g, "_");
+                const val = parseFloat(cols[vIdx]);
+                if (!id || isNaN(val)) continue;
+                const kb = getMetricMeta(id);
+                if (!byDate[dt]) byDate[dt] = { exam_date: dt, lab: "CSV Import", pcp: baseRecords.patient?.pcp || "", care_team_reviewed: true, source_files: [file.name], metrics: {} };
+                byDate[dt].metrics[id] = {
+                  id, panel: kb.panel, value: val, unit: kb.unit, ref_low: kb.ref_low, ref_high: kb.ref_high,
+                  status: computeStatus(val, kb.ref_low, kb.ref_high, kb.direction), source_file: file.name
+                };
+              }
+              const list = Object.values(byDate);
+              if (!list.length) throw new Error("No valid rows found");
+              for (const ex of list) upsertUserExam(ex);
+            } else {
+              const parsed = parseMyChartTextInBrowser(content);
+              if (!Object.keys(parsed.metrics).length) throw new Error("No recognized metrics found");
+              upsertUserExam({
+                exam_date: parsed.examDate, lab: "Text Import", pcp: baseRecords.patient?.pcp || "",
+                care_team_reviewed: true, source_files: [file.name], metrics: parsed.metrics
+              });
+            }
+          } catch (err) {
+            alert(`${t("Import failed:", "导入失败:")} ${err.message}`);
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const manualForm = document.getElementById("manual-exam-form");
+      if (manualForm) manualForm.onsubmit = (e) => {
+        e.preventDefault();
+        const examDate = document.getElementById("new-exam-date").value;
+        const lab = document.getElementById("new-exam-lab").value.trim() || "QUEST";
+        const pcp = document.getElementById("new-exam-pcp").value.trim();
+        const metrics = {};
+        manualForm.querySelectorAll("[data-metric-input]").forEach(inp => {
+          if (inp.value === "") return;
+          const val = parseFloat(inp.value);
+          if (isNaN(val)) return;
+          const id = inp.dataset.metricInput;
+          const kb = getMetricMeta(id);
+          metrics[id] = {
+            id,
+            raw_name: kb.name_en,
+            panel: kb.panel,
+            value: val,
+            unit: kb.unit,
+            ref_low: kb.ref_low,
+            ref_high: kb.ref_high,
+            flag: null,
+            status: computeStatus(val, kb.ref_low, kb.ref_high, kb.direction),
+            source_file: "Manual Entry"
+          };
+        });
+        if (!Object.keys(metrics).length) {
+          alert(t("Please enter at least one metric value.", "请至少填写一项指标数值。"));
+          return;
+        }
+        upsertUserExam({
+          exam_date: examDate,
+          exam_label: `Annual Physical (${examDate})`,
+          exam_label_zh: `年度体检 (${examDate})`,
+          lab,
+          pcp,
+          care_team_reviewed: true,
+          source_files: ["Manual Dashboard Entry"],
+          metrics
+        });
+      };
+
+      document.querySelectorAll("[data-delete-exam]").forEach(btn => {
+        btn.onclick = () => {
+          const dt = btn.dataset.deleteExam;
+          state.userExams = state.userExams.filter(e => e.exam_date !== dt);
+          saveLocal(STORAGE_KEY_EXAMS, state.userExams);
+          state.selectedDate = null;
+          render();
+        };
+      });
+
+      const expJson = document.getElementById("export-json-btn");
+      if (expJson) expJson.onclick = () => {
+        const realExams = getAllExams().filter(e => !e.is_demo);
+        const payload = { ...baseRecords, exams: realExams };
+        downloadFile("health_records.json", JSON.stringify(payload, null, 2), "application/json");
+      };
+
+      const expCsv = document.getElementById("export-csv-btn");
+      if (expCsv) expCsv.onclick = () => {
+        const rows = [["exam_date", "panel", "metric_id", "metric_en", "metric_zh", "value", "unit", "ref_low", "ref_high", "status", "source_file"]];
+        for (const ex of getAllExams().filter(e => !e.is_demo)) {
+          for (const [id, m] of Object.entries(ex.metrics || {})) {
+            const kb = getMetricMeta(id, m);
+            rows.push([ex.exam_date, m.panel, id, kb.name_en, kb.name_zh, m.value, m.unit || kb.unit, m.ref_low ?? "", m.ref_high ?? "", m.status, m.source_file || ""]);
+          }
+        }
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        downloadFile("health_records_longitudinal.csv", csv, "text/csv;charset=utf-8");
+      };
+    }
+
+    // Bind static header events once
+    document.getElementById("exam-select").addEventListener("change", (e) => {
+      state.selectedDate = e.target.value;
+      render();
+    });
+
+    document.querySelectorAll(".lang-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.lang = btn.dataset.lang;
+        saveLocal(STORAGE_KEY_LANG, state.lang);
+        render();
+      });
+    });
+
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    const standaloneThemeBtn = document.getElementById("theme-toggle-btn");
+    if (standaloneThemeBtn) {
+      standaloneThemeBtn.addEventListener("click", () => {
+        if (window.__SET_STANDALONE_THEME__) {
+          window.__SET_STANDALONE_THEME__(window.__STANDALONE_THEME__ === "dark" ? "light" : "dark");
+        }
+      });
+    }
+
+    window.addEventListener("themechange", () => render());
+    render();
+  })();
+  </script>
+</body>
+</html>
